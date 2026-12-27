@@ -1,0 +1,2937 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTP Condo Operations — ระบบบริหารครุภัณฑ์ ซ่อมบำรุง จัดซื้อจัดจ้าง และบัญชี</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Prompt for crisp Thai legibility -->
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * { font-family: 'Prompt', sans-serif; }
+    body { background-color: #f1f5f9; color: #0f172a; }
+    .nav-item-active {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.35);
+    }
+    .nav-item-active i { color: #ffffff !important; }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); }
+    .void-row { opacity: 0.55; background-color: #fff1f2 !important; }
+    .void-row td { text-decoration: line-through; color: #9f1239; }
+    .void-row td.no-strike { text-decoration: none; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade { animation: fadeIn 0.25s ease-out; }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row overflow-x-hidden">
+
+  <!-- MOBILE SIDEBAR BACKDROP -->
+  <div id="mobileOverlay" onclick="toggleSidebar(false)" class="hidden fixed inset-0 bg-slate-900/50 z-40 lg:hidden"></div>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-white border-r border-slate-200 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 shrink-0 shadow-xl lg:shadow-none">
+    <!-- Brand Header -->
+    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-md">
+          <i data-lucide="building-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-slate-900 text-sm leading-tight">CTP Condo Ops</h1>
+          <p class="text-[11px] text-slate-500">นิติบุคคลอาคารชุด • บริหารกลาง</p>
+        </div>
+      </div>
+      <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Staff Identity Box -->
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-100">
+      <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">ผู้บันทึกข้อมูลปัจจุบัน</label>
+      <div class="flex items-center gap-2">
+        <i data-lucide="user-circle" class="w-4 h-4 text-blue-600 shrink-0"></i>
+        <input id="staffNameInput" type="text" onchange="saveStaffName(this.value)" placeholder="ระบุชื่อเจ้าหน้าที่..."
+          class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500" />
+      </div>
+    </div>
+
+    <!-- Navigation Links -->
+    <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 text-slate-400"></i>
+        <span>ภาพรวม & แจ้งเตือน</span>
+      </button>
+
+      <div class="pt-2 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">ทะเบียนทรัพย์สิน & ยานพาหนะ</div>
+      <button onclick="switchTab('assets')" data-tab="assets" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="package-check" class="w-4 h-4 text-slate-400"></i>
+        <span>ทะเบียนครุภัณฑ์ & ออกรหัส</span>
+      </button>
+      <button onclick="switchTab('vehicles')" data-tab="vehicles" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="car" class="w-4 h-4 text-slate-400"></i>
+        <span>รถยนต์คอนโด & คนขับ</span>
+        <span id="badgeVehAlert" class="hidden ml-auto px-1.5 py-0.5 bg-amber-500 text-white rounded-full text-[10px]">0</span>
+      </button>
+
+      <div class="pt-2 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">ซ่อมบำรุง & จัดซื้อจัดจ้าง</div>
+      <button onclick="switchTab('maintenance')" data-tab="maintenance" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i>
+        <span>บันทึกการซ่อมบำรุง</span>
+        <span id="badgeRetroAlert" class="hidden ml-auto px-1.5 py-0.5 bg-rose-500 text-white rounded-full text-[10px]">0</span>
+      </button>
+      <button onclick="switchTab('contracts')" data-tab="contracts" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="file-signature" class="w-4 h-4 text-slate-400"></i>
+        <span>จัดซื้อ จัดจ้าง & สัญญา</span>
+      </button>
+
+      <div class="pt-2 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">การเงิน & ประวัติ</div>
+      <button onclick="switchTab('finance')" data-tab="finance" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="wallet" class="w-4 h-4 text-slate-400"></i>
+        <span>รายรับ-รายจ่าย & กระทบยอด</span>
+      </button>
+      <button onclick="switchTab('history')" data-tab="history" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+        <i data-lucide="history" class="w-4 h-4 text-slate-400"></i>
+        <span>ประวัติการบันทึก & คำขอลบ</span>
+      </button>
+    </nav>
+
+    <!-- Footer Controls -->
+    <div class="p-3 border-t border-slate-100 space-y-2 bg-slate-50/70">
+      <button onclick="openSettingsModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-400 text-xs font-medium text-slate-700 transition">
+        <span class="flex items-center gap-2"><i data-lucide="link" class="w-3.5 h-3.5 text-blue-600"></i> ตั้งค่า Google Sheet</span>
+        <span id="sidebarConnDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+      </button>
+      <a href="admin.html" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-medium transition">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> เข้าสู่หน้าแอดมิน (Admin)
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT AREA -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="truncate">
+          <h2 id="pageTitle" class="font-bold text-slate-900 text-base md:text-lg truncate">ภาพรวมระบบ & แจ้งเตือน</h2>
+          <p id="pageSubtitle" class="text-[11px] text-slate-500 truncate">บันทึกข้อมูลแบบถาวร ไม่ลบประวัติเดิม เพื่อการกระทบยอดบัญชีอย่างโปร่งใส</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openSettingsModal()" id="connBadge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition"></button>
+        <button onclick="loadAllData(true)" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="รีเฟรชข้อมูลล่าสุด">
+          <i data-lucide="refresh-cw" id="refreshIcon" class="w-4 h-4"></i>
+        </button>
+        <a href="https://docs.google.com/spreadsheets/d/1KX5ai5ZaBFwPZ3_J6_kR_sDFNshJ_OAZkPjEUewuIis/edit" target="_blank"
+          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-medium transition">
+          <i data-lucide="sheet" class="w-3.5 h-3.5"></i> เปิด Google Sheet
+        </a>
+      </div>
+    </header>
+
+    <!-- Dynamic Workspace -->
+    <main id="mainContent" class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto space-y-6"></main>
+  </div>
+
+  <!-- UNIVERSAL MODAL -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
+        <h3 id="modalTitle" class="font-bold text-slate-900 text-sm md:text-base">หัวข้อ</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] space-y-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <script>
+    /* ============================================================================
+     * CONFIGURATION & GLOBAL STATE
+     * โครงสร้างข้อมูลและคีย์การจัดเก็บสอดคล้องกับ admin.html และ code.gs
+     * ============================================================================ */
+    const DEFAULT_API_URL = ""; // เมื่อ Deploy code.gs แล้ว สามารถวาง Web App URL ที่นี่ได้เลย (หรือตั้งค่าผ่านปุ่มบนหน้าเว็บ)
+    const STORAGE_URL_KEY = "CTP_GAS_API_URL";
+    const STORAGE_DEMO_KEY = "CTP_DEMO_DB_V1";
+    const STORAGE_STAFF_KEY = "CTP_STAFF_NAME";
+    const SHEET_DIRECT_URL = "https://docs.google.com/spreadsheets/d/1KX5ai5ZaBFwPZ3_J6_kR_sDFNshJ_OAZkPjEUewuIis/edit";
+
+    const FUND_SOURCES = ['เงินค่าส่วนกลาง', 'เงินกองทุน', 'เงินสดย่อย', 'เงินประกัน/คู่กรณี', 'อื่นๆ'];
+    const ASSET_STATUSES = ['ปกติ/พร้อมใช้งาน', 'อยู่ระหว่างซ่อมบำรุง', 'ชำรุด/รออะไหล่', 'รอจำหน่าย'];
+    const MAINT_STATUSES = ['รอดำเนินการ', 'กำลังซ่อม', 'รออะไหล่', 'ซ่อมเสร็จสิ้น'];
+    const INCOME_CATEGORIES = ['ค่าส่วนกลาง', 'เงินกองทุน', 'ค่าสติกเกอร์/ที่จอดรถ', 'ค่าบริการรถรับ-ส่งคอนโด', 'ค่าเช่าพื้นที่/ตู้หยอดเหรียญ', 'ค่าปรับ/ค่าชดเชยความเสียหาย', 'รายรับอื่นๆ'];
+    const EXPENSE_CATEGORIES = ['ซ่อมบำรุงทั่วไป', 'ซ่อมบำรุงรถยนต์คอนโด', 'ประกัน/พ.ร.บ./ภาษีรถยนต์', 'ค่าตอบแทน/OT คนขับรถ', 'ค่าน้ำมัน/เชื้อเพลิง', 'จัดซื้อครุภัณฑ์/อะไหล่', 'ค่าจ้างเหมา/สัญญาบริการ', 'สาธารณูปโภคส่วนกลาง', 'รายจ่ายอื่นๆ'];
+
+    let state = {
+      activeTab: 'dashboard',
+      apiUrl: localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_API_URL,
+      staffName: localStorage.getItem(STORAGE_STAFF_KEY) || 'เจ้าหน้าที่นิติบุคคล',
+      isDemo: true,
+      loading: false,
+      filters: {
+        assetCat: 'ALL',
+        assetSearch: '',
+        assetStatus: 'ALL',
+        maintSearch: '',
+        maintSource: 'ALL',
+        maintUrgent: 'ALL',
+        contractSearch: '',
+        financeType: 'ALL',
+        financeFund: 'ALL',
+        financeSearch: '',
+        showVoid: true
+      },
+      db: {
+        categories: [],
+        assets: [],
+        maintenance: [],
+        contracts: [],
+        finance: [],
+        deleteRequests: [],
+        auditLogs: []
+      }
+    };
+
+    /* ============================================================================
+     * INITIALIZATION & DEMO SEED DATA
+     * ============================================================================ */
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('staffNameInput').value = state.staffName;
+      updateConnectionUI();
+      loadAllData();
+      lucide.createIcons();
+    });
+
+    function saveStaffName(val) {
+      state.staffName = (val || '').trim() || 'เจ้าหน้าที่นิติบุคคล';
+      localStorage.setItem(STORAGE_STAFF_KEY, state.staffName);
+    }
+
+    function updateConnectionUI() {
+      state.isDemo = !state.apiUrl || !state.apiUrl.startsWith('http');
+      const badge = document.getElementById('connBadge');
+      const dot = document.getElementById('sidebarConnDot');
+      if (state.isDemo) {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Demo Mode (ยังไม่ต่อ Sheet)`;
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      } else {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> เชื่อมต่อ Google Sheet แล้ว`;
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+      }
+    }
+
+    function getDefaultSeedData() {
+      const today = getTodayStr();
+      const thYear = getThaiYear2Digit();
+      return {
+        categories: [
+          { id: 'CAT-01', code: 'VEH', name: 'รถยนต์ของคอนโด', description: 'รถรับ-ส่งลูกบ้าน รถกอล์ฟ ประกัน พ.ร.บ. ค่าตอบแทนคนขับ', status: 'Active', createdAt: today },
+          { id: 'CAT-02', code: 'SEC', name: 'อุปกรณ์รักษาความปลอดภัย', description: 'ไม้กั้น ประตูหนีไฟ ประตูหน้าโครงการ ประตูลานจอดรถ CCTV', status: 'Active', createdAt: today },
+          { id: 'CAT-03', code: 'FIR', name: 'อุปกรณ์ดับเพลิง', description: 'ถังดับเพลิง ตู้สายฉีดน้ำ ปั๊มดับเพลิง Fire Alarm', status: 'Active', createdAt: today },
+          { id: 'CAT-04', code: 'COM', name: 'อุปกรณ์ส่วนกลางคอนโด', description: 'ฟิตเนส สระว่ายน้ำ แอร์ส่วนกลาง เฟอร์นิเจอร์ Lobby', status: 'Active', createdAt: today },
+          { id: 'CAT-05', code: 'UTL', name: 'สาธารณูปโภค', description: 'ปั๊มน้ำประปา ตู้ MDB ไฟฟ้า เครื่องปั่นไฟ บำบัดน้ำเสีย', status: 'Active', createdAt: today },
+          { id: 'CAT-06', code: 'ELV', name: 'ระบบลิฟต์และขนส่ง', description: 'ลิฟต์โดยสาร ลิฟต์ขนของ', status: 'Active', createdAt: today },
+          { id: 'CAT-07', code: 'OFC', name: 'สำนักงานนิติฯ และไอที', description: 'คอมพิวเตอร์ ปริ้นเตอร์ เครือข่าย วิทยุสื่อสาร', status: 'Active', createdAt: today }
+        ],
+        assets: [
+          {
+            assetCode: `CTP-VEH-01-${thYear}-0001`, categoryCode: 'VEH', subCode: '01',
+            name: 'รถตู้รับ-ส่งลูกบ้าน Toyota Commuter', location: 'ลานจอดรถชั้น 1 ช่องนิติฯ', qty: 1,
+            purchaseDate: '2024-03-15', cost: 1350000, warrantyYears: 3, warrantyExpire: '2027-03-15',
+            status: 'ปกติ/พร้อมใช้งาน', isVehicle: true, plateNo: 'ฮธ-4590 กทม.', mileage: 48520,
+            insuranceExpire: addDaysStr(today, 22), prbExpire: addDaysStr(today, 22), taxExpire: addDaysStr(today, 45),
+            driverName: 'นายสมชาย ขับดี', driverPayInfo: 'เงินเดือน 16,500 บาท + OT 80 บาท/ชม.',
+            docName: 'ทะเบียนรถและกรมธรรม์.pdf', docUrl: '', note: 'เช็กระยะทุก 10,000 กม.', isVoid: false,
+            createdAt: '2024-03-15 09:00', createdBy: 'ผู้จัดการอาคาร', updatedAt: today
+          },
+          {
+            assetCode: `CTP-SEC-BG-${thYear}-0001`, categoryCode: 'SEC', subCode: 'BG',
+            name: 'ไม้กั้นรถยนต์อัตโนมัติ (ทางเข้าหลัก)', location: 'ป้อม รปภ. ประตูหน้าโครงการ', qty: 2,
+            purchaseDate: '2025-01-10', cost: 85000, warrantyYears: 2, warrantyExpire: '2027-01-10',
+            status: 'อยู่ระหว่างซ่อมบำรุง', isVehicle: false, plateNo: '', mileage: 0,
+            insuranceExpire: '', prbExpire: '', taxExpire: '', driverName: '', driverPayInfo: '',
+            docName: 'ใบส่งมอบไม้กั้น.pdf', docUrl: '', note: 'ระบบอ่านป้ายทะเบียน LPR', isVoid: false,
+            createdAt: '2025-01-10 10:30', createdBy: 'ผู้จัดการอาคาร', updatedAt: today
+          },
+          {
+            assetCode: `CTP-FIR-EX-${thYear}-0001`, categoryCode: 'FIR', subCode: 'EX',
+            name: 'ถังดับเพลิงชนิดเคมีแห้ง 15 ปอนด์ (อาคาร A)', location: 'โถงทางเดินชั้น 1-15 อาคาร A', qty: 30,
+            purchaseDate: '2025-06-01', cost: 42000, warrantyYears: 5, warrantyExpire: '2030-06-01',
+            status: 'ปกติ/พร้อมใช้งาน', isVehicle: false, plateNo: '', mileage: 0,
+            insuranceExpire: '', prbExpire: '', taxExpire: '', driverName: '', driverPayInfo: '',
+            docName: 'ใบรับรองมาตรฐานมอก.pdf', docUrl: '', note: 'ตรวจแรงดันทุกเดือน', isVoid: false,
+            createdAt: '2025-06-01 14:00', createdBy: 'หัวหน้าช่าง', updatedAt: today
+          },
+          {
+            assetCode: `CTP-UTL-PM-${thYear}-0001`, categoryCode: 'UTL', subCode: 'PM',
+            name: 'ชุดปั๊มน้ำ Booster Pump หลัก 3 ตัว', location: 'ห้องปั๊มน้ำชั้น B1', qty: 1,
+            purchaseDate: '2023-08-20', cost: 245000, warrantyYears: 2, warrantyExpire: '2025-08-20',
+            status: 'ปกติ/พร้อมใช้งาน', isVehicle: false, plateNo: '', mileage: 0,
+            insuranceExpire: '', prbExpire: '', taxExpire: '', driverName: '', driverPayInfo: '',
+            docName: 'คู่มือปั๊มน้ำ.pdf', docUrl: '', note: 'ตรวจแมคคานิคอลซีลทุก 6 เดือน', isVoid: false,
+            createdAt: '2023-08-20 11:00', createdBy: 'หัวหน้าช่าง', updatedAt: today
+          }
+        ],
+        maintenance: [
+          {
+            maintId: `MT-${thYear}-0001`, date: today, sourceType: 'ร้องเรียน', complaintNo: 'CMP-69-0142',
+            assetCode: `CTP-SEC-BG-${thYear}-0001`, assetName: 'ไม้กั้นรถยนต์อัตโนมัติ (ทางเข้าหลัก)', categoryCode: 'SEC',
+            repairSubType: 'ซ่อมกรณีชำรุดเสียหาย', isUrgent: true, retroLetterStatus: 'รอทำหนังสือย้อนหลัง',
+            retroDocName: '', retroDocUrl: '',
+            description: 'มอเตอร์ไม้กั้นค้างไม่ยกขึ้น ทำให้รถลูกบ้านติดหน้าโครงการ ช่างเข้าดำเนินการแก้ไขฉุกเฉินเปลี่ยนคาปาซิเตอร์ก่อน',
+            cost: 4800, fundSource: 'เงินสดย่อย', status: 'กำลังซ่อม', technician: 'บจก. ซีเคียวเกท',
+            docName: 'รูปหน้างานฉุกเฉิน.jpg', docUrl: '', complaintSynced: 'รอดำเนินการ',
+            isVoid: false, createdAt: `${today} 08:15`, createdBy: 'เจ้าหน้าที่นิติบุคคล', updatedAt: `${today} 08:15`
+          },
+          {
+            maintId: `MT-${thYear}-0002`, date: addDaysStr(today, -5), sourceType: 'ทั่วไป', complaintNo: '',
+            assetCode: `CTP-VEH-01-${thYear}-0001`, assetName: 'รถตู้รับ-ส่งลูกบ้าน Toyota Commuter', categoryCode: 'VEH',
+            repairSubType: 'ซ่อมบำรุงตามระยะ', isUrgent: false, retroLetterStatus: 'ไม่ต้องทำ',
+            retroDocName: '', retroDocUrl: '',
+            description: 'เช็กระยะ 48,000 กม. เปลี่ยนถ่ายน้ำมันเครื่อง ไส้กรอง และตรวจผ้าเบรก',
+            cost: 6250, fundSource: 'เงินค่าส่วนกลาง', status: 'ซ่อมเสร็จสิ้น', technician: 'ศูนย์โตโยต้า บางกอกน้อย',
+            docName: 'ใบเสร็จศูนย์โตโยต้า_042.pdf', docUrl: '', complaintSynced: '-',
+            isVoid: false, createdAt: `${addDaysStr(today, -5)} 15:20`, createdBy: 'เจ้าหน้าที่นิติบุคคล', updatedAt: `${addDaysStr(today, -5)} 16:00`
+          }
+        ],
+        contracts: [
+          {
+            contractId: `CT-${thYear}-0001`, type: 'สัญญาจ้างบริการ', title: 'สัญญาบำรุงรักษาไม้กั้นและระบบ Keycard รายปี',
+            categoryCode: 'SEC', assetCode: `CTP-SEC-BG-${thYear}-0001`, vendorName: 'บจก. ซีเคียวเกท โซลูชั่น',
+            contactPerson: 'คุณวิชัย (ฝ่ายบริการ)', contactPhone: '089-555-1234', responsibleStaff: 'คุณนภา (ผจก.อาคาร)',
+            startDate: addDaysStr(today, -340), durationVal: 1, durationUnit: 'ปี', endDate: addDaysStr(today, 25),
+            warrantyVal: 1, warrantyUnit: 'ปี', warrantyExpire: addDaysStr(today, 25),
+            cost: 12000, paymentCycle: 'รายเดือน', fundSource: 'เงินค่าส่วนกลาง', status: 'กำลังดำเนินการ',
+            docName: 'สัญญาจ้าง_MA_ไม้กั้น_69.pdf', docUrl: '', note: 'เข้าตรวจเช็กทุกวันที่ 15 ของเดือน',
+            isVoid: false, createdAt: addDaysStr(today, -340), createdBy: 'ผู้จัดการอาคาร'
+          }
+        ],
+        finance: [
+          {
+            txId: `FN-${thYear}-0001`, date: addDaysStr(today, -15), txType: 'รายรับ', category: 'ค่าส่วนกลาง',
+            description: 'จัดเก็บค่าส่วนกลางประจำเดือน (รอบโอนธนาคาร)', amount: 420000, fundSource: 'เงินค่าส่วนกลาง',
+            refModule: 'Manual', refId: '', receiptNo: 'RV-69001', docName: 'Statement_ค่าส่วนกลาง.pdf', docUrl: '',
+            recordedBy: 'การเงินนิติฯ', isVoid: false, createdAt: addDaysStr(today, -15)
+          },
+          {
+            txId: `FN-${thYear}-0002`, date: addDaysStr(today, -12), txType: 'รายรับ', category: 'เงินกองทุน',
+            description: 'รับโอนเงินกองทุนสำรองจ่ายประจำไตรมาส', amount: 150000, fundSource: 'เงินกองทุน',
+            refModule: 'Manual', refId: '', receiptNo: 'RV-69002', docName: 'สลิปเงินกองทุน.pdf', docUrl: '',
+            recordedBy: 'การเงินนิติฯ', isVoid: false, createdAt: addDaysStr(today, -12)
+          },
+          {
+            txId: `FN-${thYear}-0003`, date: addDaysStr(today, -10), txType: 'รายรับ', category: 'ค่าบริการรถรับ-ส่งคอนโด',
+            description: 'เบิกตั้งวงเงินสดย่อย & ค่าคูปองรถตู้รับ-ส่งลูกบ้าน', amount: 25000, fundSource: 'เงินสดย่อย',
+            refModule: 'Manual', refId: '', receiptNo: 'RV-69003', docName: 'สรุปคูปองรถตู้.pdf', docUrl: '',
+            recordedBy: 'การเงินนิติฯ', isVoid: false, createdAt: addDaysStr(today, -10)
+          },
+          {
+            txId: `FN-${thYear}-0004`, date: addDaysStr(today, -5), txType: 'รายจ่าย', category: 'ซ่อมบำรุงรถยนต์คอนโด',
+            description: `ซ่อมตามระยะ: รถตู้รับ-ส่งลูกบ้าน (${`MT-${thYear}-0002`})`, amount: 6250, fundSource: 'เงินค่าส่วนกลาง',
+            refModule: 'Maintenance', refId: `MT-${thYear}-0002`, receiptNo: 'PV-69011', docName: 'ใบเสร็จศูนย์โตโยต้า_042.pdf', docUrl: '',
+            recordedBy: 'เจ้าหน้าที่นิติบุคคล', isVoid: false, createdAt: addDaysStr(today, -5)
+          },
+          {
+            txId: `FN-${thYear}-0005`, date: addDaysStr(today, -2), txType: 'รายจ่าย', category: 'ค่าตอบแทน/OT คนขับรถ',
+            description: 'จ่ายเงินเดือนและ OT คนขับรถตู้คอนโด (นายสมชาย ขับดี)', amount: 18900, fundSource: 'เงินค่าส่วนกลาง',
+            refModule: 'Vehicle', refId: `CTP-VEH-01-${thYear}-0001`, receiptNo: 'PV-69015', docName: 'สลิปจ่ายคนขับรถ.pdf', docUrl: '',
+            recordedBy: 'การเงินนิติฯ', isVoid: false, createdAt: addDaysStr(today, -2)
+          }
+        ],
+        deleteRequests: [],
+        auditLogs: [
+          {
+            logId: 'LOG-0001', timestamp: `${today} 08:15`, module: 'Maintenance',
+            refId: `MT-${thYear}-0001`, action: 'สร้างใบแจ้งซ่อมด่วน (จากเรื่องร้องเรียน CMP-69-0142)',
+            actor: 'เจ้าหน้าที่นิติบุคคล', details: 'เปิดงานซ่อมด่วน ไม้กั้นทางเข้าหลัก รอทำหนังสือย้อนหลัง'
+          }
+        ]
+      };
+    }
+
+    /* ============================================================================
+     * DATA LAYER (Google Apps Script API + LocalStorage Demo Fallback)
+     * ============================================================================ */
+    async function loadAllData(showRefreshToast = false) {
+      const icon = document.getElementById('refreshIcon');
+      if (icon) icon.classList.add('animate-spin');
+      state.loading = true;
+
+      try {
+        if (state.isDemo) {
+          const saved = localStorage.getItem(STORAGE_DEMO_KEY);
+          if (saved) {
+            state.db = JSON.parse(saved);
+          } else {
+            state.db = getDefaultSeedData();
+            saveDemoDB();
+          }
+        } else {
+          const res = await callGasApi('getAllData', {});
+          if (res && res.data) {
+            state.db = res.data;
+          }
+        }
+        if (showRefreshToast) showToast('อัปเดตข้อมูลล่าสุดเรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('ไม่สามารถดึงข้อมูลจาก Google Sheet ได้: ' + err.message, 'error');
+      } finally {
+        state.loading = false;
+        if (icon) icon.classList.remove('animate-spin');
+        updateBadges();
+        renderCurrentView();
+      }
+    }
+
+    function saveDemoDB() {
+      localStorage.setItem(STORAGE_DEMO_KEY, JSON.stringify(state.db));
+    }
+
+    async function callGasApi(action, payload) {
+      if (state.isDemo) {
+        return handleDemoAction(action, payload);
+      }
+      const response = await fetch(state.apiUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, actor: state.staffName, payload })
+      });
+      const text = await response.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (e) {
+        throw new Error('การตอบกลับจาก Apps Script ไม่ถูกต้อง กรุณาตรวจสอบสิทธิ์ Deploy (Anyone)');
+      }
+      if (!json.success) {
+        throw new Error(json.error || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
+      }
+      return json;
+    }
+
+    /* Local Demo Action Simulator (mirrors exact code.gs behavior) */
+    function handleDemoAction(action, payload) {
+      const now = getDateTimeStr();
+      const thYear = getThaiYear2Digit();
+
+      const addAudit = (module, refId, act, details) => {
+        state.db.auditLogs.unshift({
+          logId: `LOG-${String(state.db.auditLogs.length + 1).padStart(4, '0')}`,
+          timestamp: now, module, refId, action: act, actor: state.staffName, details
+        });
+      };
+
+      if (action === 'addCategory') {
+        const code = payload.code.toUpperCase().trim();
+        if (state.db.categories.some(c => c.code === code)) throw new Error(`รหัสหมวดหมู่ ${code} มีอยู่ในระบบแล้ว`);
+        const item = {
+          id: `CAT-${String(state.db.categories.length + 1).padStart(2, '0')}`,
+          code, name: payload.name, description: payload.description || '',
+          status: 'Active', createdAt: getTodayStr()
+        };
+        state.db.categories.push(item);
+        addAudit('Categories', code, 'เพิ่มหมวดหมู่ใหม่', `${code} - ${payload.name}`);
+      }
+      else if (action === 'addAsset') {
+        const assetCode = payload.assetCode || generateNextAssetCode(payload.categoryCode, payload.subCode);
+        const item = {
+          ...payload, assetCode, isVoid: false,
+          createdAt: now, createdBy: state.staffName, updatedAt: now
+        };
+        state.db.assets.unshift(item);
+        addAudit('Assets', assetCode, 'ลงทะเบียนครุภัณฑ์ใหม่', `${item.name} (จำนวน ${item.qty})`);
+        // If purchase cost > 0 and user opted to post expense
+        if (payload.recordFinance && Number(payload.cost) > 0) {
+          const txId = generateNextId(state.db.finance, 'txId', `FN-${thYear}-`);
+          state.db.finance.unshift({
+            txId, date: payload.purchaseDate || getTodayStr(), txType: 'รายจ่าย',
+            category: 'จัดซื้อครุภัณฑ์/อะไหล่', description: `จัดซื้อครุภัณฑ์: ${item.name} (${assetCode})`,
+            amount: Number(payload.cost), fundSource: payload.fundSource || 'เงินค่าส่วนกลาง',
+            refModule: 'Asset', refId: assetCode, receiptNo: payload.receiptNo || '',
+            docName: item.docName || '', docUrl: item.docUrl || '',
+            recordedBy: state.staffName, isVoid: false, createdAt: now
+          });
+          addAudit('Finance', txId, 'บันทึกรายจ่ายอัตโนมัติจากการซื้อครุภัณฑ์', `${formatMoney(payload.cost)} บาท (${payload.fundSource})`);
+        }
+      }
+      else if (action === 'updateAsset') {
+        const idx = state.db.assets.findIndex(a => a.assetCode === payload.assetCode);
+        if (idx === -1) throw new Error('ไม่พบครุภัณฑ์ที่ต้องการแก้ไข');
+        const old = state.db.assets[idx];
+        state.db.assets[idx] = { ...old, ...payload, updatedAt: now };
+        addAudit('Assets', payload.assetCode, 'อัปเดตสถานะ/ข้อมูลครุภัณฑ์', `สถานะ: ${old.status} -> ${state.db.assets[idx].status}${payload.changeNote ? ' | ' + payload.changeNote : ''}`);
+      }
+      else if (action === 'addMaintenance') {
+        const maintId = generateNextId(state.db.maintenance, 'maintId', `MT-${thYear}-`);
+        const isUrgent = !!payload.isUrgent;
+        const retroLetterStatus = isUrgent ? (payload.retroDocName ? 'แนบหนังสือย้อนหลังแล้ว' : 'รอทำหนังสือย้อนหลัง') : 'ไม่ต้องทำ';
+        const item = {
+          ...payload, maintId, isUrgent, retroLetterStatus,
+          complaintSynced: payload.sourceType === 'ร้องเรียน' ? 'รอดำเนินการ' : '-',
+          isVoid: false, createdAt: now, createdBy: state.staffName, updatedAt: now
+        };
+        state.db.maintenance.unshift(item);
+        // Update linked asset status automatically if not finished
+        const asset = state.db.assets.find(a => a.assetCode === payload.assetCode);
+        if (asset) {
+          asset.status = payload.status === 'ซ่อมเสร็จสิ้น' ? 'ปกติ/พร้อมใช้งาน' : 'อยู่ระหว่างซ่อมบำรุง';
+          asset.updatedAt = now;
+        }
+        addAudit('Maintenance', maintId, isUrgent ? 'เปิดงานซ่อมด่วน' : 'บันทึกงานซ่อมบำรุง',
+          `${payload.assetCode} | ${payload.sourceType === 'ร้องเรียน' ? 'ร้องเรียนเลขที่ ' + payload.complaintNo : 'ซ่อมทั่วไป'} | ค่าใช้จ่าย ${formatMoney(payload.cost)} บ.`);
+
+        // Auto record to Finance if cost > 0 and not pending retroactive cost
+        if (Number(payload.cost) > 0 && (!isUrgent || payload.recordExpenseNow)) {
+          const txId = generateNextId(state.db.finance, 'txId', `FN-${thYear}-`);
+          state.db.finance.unshift({
+            txId, date: payload.date || getTodayStr(), txType: 'รายจ่าย',
+            category: payload.categoryCode === 'VEH' ? 'ซ่อมบำรุงรถยนต์คอนโด' : 'ซ่อมบำรุงทั่วไป',
+            description: `ค่าซ่อม (${maintId}): ${payload.assetName} - ${payload.description.slice(0, 60)}`,
+            amount: Number(payload.cost), fundSource: payload.fundSource || 'เงินค่าส่วนกลาง',
+            refModule: 'Maintenance', refId: maintId, receiptNo: payload.receiptNo || '',
+            docName: payload.docName || '', docUrl: payload.docUrl || '',
+            recordedBy: state.staffName, isVoid: false, createdAt: now
+          });
+        }
+      }
+      else if (action === 'updateMaintenance') {
+        const idx = state.db.maintenance.findIndex(m => m.maintId === payload.maintId);
+        if (idx === -1) throw new Error('ไม่พบรายการซ่อมบำรุง');
+        const old = state.db.maintenance[idx];
+        const updated = { ...old, ...payload, updatedAt: now };
+        state.db.maintenance[idx] = updated;
+
+        // Sync asset status back when completed
+        const asset = state.db.assets.find(a => a.assetCode === updated.assetCode);
+        if (asset) {
+          asset.status = updated.status === 'ซ่อมเสร็จสิ้น' ? 'ปกติ/พร้อมใช้งาน' : 'อยู่ระหว่างซ่อมบำรุง';
+          asset.updatedAt = now;
+        }
+
+        // If retroactive letter submitted with cost -> record into finance if not already recorded
+        if (payload.isRetroSubmit && Number(updated.cost) > 0) {
+          const alreadyFin = state.db.finance.some(f => f.refModule === 'Maintenance' && f.refId === updated.maintId && !f.isVoid);
+          if (!alreadyFin) {
+            const txId = generateNextId(state.db.finance, 'txId', `FN-${thYear}-`);
+            state.db.finance.unshift({
+              txId, date: getTodayStr(), txType: 'รายจ่าย',
+              category: updated.categoryCode === 'VEH' ? 'ซ่อมบำรุงรถยนต์คอนโด' : 'ซ่อมบำรุงทั่วไป',
+              description: `ซ่อมด่วน(หนังสือย้อนหลัง) ${updated.maintId}: ${updated.assetName}`,
+              amount: Number(updated.cost), fundSource: updated.fundSource || 'เงินสดย่อย',
+              refModule: 'Maintenance', refId: updated.maintId, receiptNo: payload.receiptNo || '',
+              docName: updated.retroDocName || '', docUrl: updated.retroDocUrl || '',
+              recordedBy: state.staffName, isVoid: false, createdAt: now
+            });
+          }
+        }
+
+        addAudit('Maintenance', updated.maintId, payload.isRetroSubmit ? 'แนบหนังสือย้อนหลังงานซ่อมด่วน' : 'อัปเดตสถานะงานซ่อม',
+          `สถานะ: ${old.status} -> ${updated.status} | หนังสือย้อนหลัง: ${updated.retroLetterStatus} | ร้องเรียน: ${updated.complaintSynced}`);
+      }
+      else if (action === 'addContract') {
+        const contractId = generateNextId(state.db.contracts, 'contractId', `CT-${thYear}-`);
+        const item = { ...payload, contractId, isVoid: false, createdAt: now, createdBy: state.staffName };
+        state.db.contracts.unshift(item);
+        addAudit('Contracts', contractId, 'บันทึกสัญญา/จัดซื้อจัดจ้าง', `${item.title} (${item.vendorName}) ยอด ${formatMoney(item.cost)} บ./${item.paymentCycle}`);
+
+        if (payload.recordFirstPayment && Number(payload.cost) > 0) {
+          const txId = generateNextId(state.db.finance, 'txId', `FN-${thYear}-`);
+          state.db.finance.unshift({
+            txId, date: payload.startDate || getTodayStr(), txType: 'รายจ่าย',
+            category: 'ค่าจ้างเหมา/สัญญาบริการ',
+            description: `ชำระค่าสัญญา (${contractId}): ${item.title} - ${item.vendorName}`,
+            amount: Number(payload.cost), fundSource: item.fundSource || 'เงินค่าส่วนกลาง',
+            refModule: 'Contract', refId: contractId, receiptNo: payload.receiptNo || '',
+            docName: item.docName || '', docUrl: item.docUrl || '',
+            recordedBy: state.staffName, isVoid: false, createdAt: now
+          });
+        }
+      }
+      else if (action === 'addFinance') {
+        const txId = generateNextId(state.db.finance, 'txId', `FN-${thYear}-`);
+        const item = {
+          ...payload, txId, amount: Number(payload.amount),
+          recordedBy: state.staffName, isVoid: false, createdAt: now
+        };
+        state.db.finance.unshift(item);
+        addAudit('Finance', txId, `บันทึก${item.txType}`, `${item.category} | ${item.description} | ${formatMoney(item.amount)} บ. (${item.fundSource})`);
+      }
+      else if (action === 'requestDelete') {
+        const reqId = generateNextId(state.db.deleteRequests, 'reqId', `DEL-${thYear}-`);
+        const req = {
+          reqId, targetSheet: payload.targetSheet, targetId: payload.targetId,
+          summary: payload.summary, reason: payload.reason,
+          requestedBy: state.staffName, requestedAt: now,
+          status: 'รออนุมัติ', adminNote: '', processedAt: ''
+        };
+        state.db.deleteRequests.unshift(req);
+        addAudit('DeleteRequest', reqId, 'ส่งคำขอยกเลิกข้อมูลถึงแอดมิน', `[${payload.targetSheet}] ${payload.targetId} เหตุผล: ${payload.reason}`);
+      }
+
+      saveDemoDB();
+      return { success: true, data: state.db };
+    }
+
+    /* ============================================================================
+     * NAVIGATION & RENDER ROUTER
+     * ============================================================================ */
+    const TAB_META = {
+      dashboard: { title: 'ภาพรวมระบบ & แจ้งเตือนสำคัญ', sub: 'สรุปสถานะครุภัณฑ์ งานซ่อมด่วนที่รอหนังสือย้อนหลัง สัญญาใกล้หมดอายุ และยอดกระทบเงินสด' },
+      assets: { title: 'ทะเบียนครุภัณฑ์ & ระบบออกเลขครุภัณฑ์อัตโนมัติ', sub: 'แยกหมวดหมู่ชัดเจน ตรวจสอบจำนวน ประวัติการซ่อม และปรับสถานะโดยไม่ลบข้อมูลเดิม' },
+      vehicles: { title: 'จัดการรถยนต์ของคอนโด & ค่าตอบแทนคนขับ', sub: 'ติดตามประกันภัย พ.ร.บ. ภาษี เงินเดือน/OT คนขับ ซ่อมบำรุงตามระยะ และกรณีชำรุดเสียหาย' },
+      maintenance: { title: 'ระบบบันทึกการซ่อมบำรุง & งานซ่อมด่วน', sub: 'รองรับซ่อมจากเรื่องร้องเรียน (ระบุเลขร้องเรียน) ซ่อมทั่วไป และบังคับแนบเอกสาร/หนังสือย้อนหลัง' },
+      contracts: { title: 'ทะเบียนจัดซื้อ จัดจ้าง & สัญญาบริการ', sub: 'ระบุระยะเวลาสัญญา วัน/เดือน/ปี ผู้รับผิดชอบ คู่ติดต่อ การรับประกัน และรอบการจ่ายค่าใช้จ่าย' },
+      finance: { title: 'บัญชีรายรับ-รายจ่าย & กระทบยอดแยกแหล่งเงิน', sub: 'บันทึกรายรับและตัดจ่ายจากแหล่งเงินชัดเจน พร้อมกระทบยอดคงเหลือสุทธิแบบเรียลไทม์' },
+      history: { title: 'ประวัติการบันทึกถาวร (Audit Trail) & คำขอยกเลิกข้อมูล', sub: 'ทุกการบันทึกและการแก้ไขถูกเก็บไว้ทั้งหมด หากต้องการยกเลิกรายการต้องส่งคำขอให้แอดมินอนุมัติ' }
+    };
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      toggleSidebar(false);
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) btn.classList.add('nav-item-active');
+        else btn.classList.remove('nav-item-active');
+      });
+      const meta = TAB_META[tab] || TAB_META.dashboard;
+      document.getElementById('pageTitle').textContent = meta.title;
+      document.getElementById('pageSubtitle').textContent = meta.sub;
+      renderCurrentView();
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('mobileOverlay');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        ov.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        ov.classList.add('hidden');
+      }
+    }
+
+    function updateBadges() {
+      const pendingRetro = (state.db.maintenance || []).filter(m => !m.isVoid && m.retroLetterStatus === 'รอทำหนังสือย้อนหลัง').length;
+      const bRetro = document.getElementById('badgeRetroAlert');
+      if (pendingRetro > 0) {
+        bRetro.textContent = pendingRetro;
+        bRetro.classList.remove('hidden');
+      } else {
+        bRetro.classList.add('hidden');
+      }
+
+      const vehAlerts = getExpiringVehicles().length;
+      const bVeh = document.getElementById('badgeVehAlert');
+      if (vehAlerts > 0) {
+        bVeh.textContent = vehAlerts;
+        bVeh.classList.remove('hidden');
+      } else {
+        bVeh.classList.add('hidden');
+      }
+    }
+
+    function renderCurrentView() {
+      // Highlight active nav
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('nav-item-active', btn.dataset.tab === state.activeTab);
+      });
+
+      const container = document.getElementById('mainContent');
+      switch (state.activeTab) {
+        case 'dashboard': container.innerHTML = renderDashboard(); break;
+        case 'assets': container.innerHTML = renderAssets(); break;
+        case 'vehicles': container.innerHTML = renderVehicles(); break;
+        case 'maintenance': container.innerHTML = renderMaintenance(); break;
+        case 'contracts': container.innerHTML = renderContracts(); break;
+        case 'finance': container.innerHTML = renderFinance(); break;
+        case 'history': container.innerHTML = renderHistory(); break;
+      }
+      lucide.createIcons();
+    }
+
+    /* ============================================================================
+     * VIEW 1: DASHBOARD
+     * ============================================================================ */
+    function renderDashboard() {
+      const activeAssets = state.db.assets.filter(a => !a.isVoid);
+      const totalQty = activeAssets.reduce((s, a) => s + Number(a.qty || 1), 0);
+      const activeMaint = state.db.maintenance.filter(m => !m.isVoid);
+      const openMaint = activeMaint.filter(m => m.status !== 'ซ่อมเสร็จสิ้น');
+      const pendingRetro = activeMaint.filter(m => m.retroLetterStatus === 'รอทำหนังสือย้อนหลัง');
+      const finSummary = calculateFinanceSummary();
+      const expContracts = getExpiringContracts();
+      const expVehicles = getExpiringVehicles();
+      const pendingDel = state.db.deleteRequests.filter(r => r.status === 'รออนุมัติ');
+
+      return `
+        <!-- Quick Action Bar -->
+        <div class="flex flex-wrap items-center gap-2.5 animate-fade">
+          <button onclick="openMaintenanceModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> แจ้งซ่อม / ซ่อมด่วน
+          </button>
+          <button onclick="openAssetModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm transition">
+            <i data-lucide="barcode" class="w-4 h-4 text-indigo-600"></i> ออกรหัสครุภัณฑ์ใหม่
+          </button>
+          <button onclick="openFinanceModal('รายรับ')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="arrow-down-left" class="w-4 h-4"></i> บันทึกรายรับ
+          </button>
+          <button onclick="openFinanceModal('รายจ่าย')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i> บันทึกรายจ่าย
+          </button>
+          <button onclick="openContractModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm transition">
+            <i data-lucide="file-plus-2" class="w-4 h-4 text-amber-600"></i> เพิ่มสัญญาจัดจ้าง
+          </button>
+        </div>
+
+        <!-- KPI Stat Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">ทะเบียนครุภัณฑ์ใช้งาน</span>
+              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="package" class="w-5 h-5"></i></div>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span class="text-2xl font-bold text-slate-900">${activeAssets.length}</span>
+              <span class="text-xs text-slate-500">รายการ (${totalQty} หน่วย)</span>
+            </div>
+            <p class="mt-1 text-[11px] text-slate-400">แยก ${state.db.categories.filter(c=>c.status==='Active').length} หมวดหมู่หลัก</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">งานซ่อมค้าง / รอหนังสือย้อนหลัง</span>
+              <div class="w-9 h-9 rounded-xl ${pendingRetro.length > 0 ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'} flex items-center justify-center"><i data-lucide="wrench" class="w-5 h-5"></i></div>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span class="text-2xl font-bold text-slate-900">${openMaint.length}</span>
+              <span class="text-xs font-medium ${pendingRetro.length > 0 ? 'text-rose-600' : 'text-emerald-600'}">
+                ${pendingRetro.length > 0 ? `• รอหนังสือย้อนหลัง ${pendingRetro.length} งาน` : '• เอกสารครบถ้วน'}
+              </span>
+            </div>
+            <p class="mt-1 text-[11px] text-slate-400">จากเรื่องร้องเรียน ${activeMaint.filter(m=>m.sourceType==='ร้องเรียน').length} งาน</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">รายรับรวม / รายจ่ายรวม</span>
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+            </div>
+            <div class="mt-3 space-y-0.5">
+              <div class="text-sm font-bold text-emerald-600">+ ${formatMoney(finSummary.totalIncome)} ฿</div>
+              <div class="text-sm font-bold text-rose-600">- ${formatMoney(finSummary.totalExpense)} ฿</div>
+            </div>
+          </div>
+
+          <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-5 text-white shadow-md">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-300">ยอดคงเหลือสุทธิ (ทุกแหล่งเงิน)</span>
+              <div class="w-9 h-9 rounded-xl bg-white/10 text-amber-400 flex items-center justify-center"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+            </div>
+            <div class="mt-3 text-2xl font-bold ${finSummary.netBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+              ${formatMoney(finSummary.netBalance)} ฿
+            </div>
+            <p class="mt-1 text-[11px] text-slate-400">คำนวณเฉพาะรายการที่ไม่ถูกยกเลิก (Active)</p>
+          </div>
+        </div>
+
+        <!-- ALERTS SECTION: Retroactive Letters + Vehicle Docs + Contracts -->
+        ${(pendingRetro.length > 0 || expVehicles.length > 0 || expContracts.length > 0 || pendingDel.length > 0) ? `
+          <div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden animate-fade">
+            <div class="px-5 py-3.5 bg-rose-50/80 border-b border-rose-100 flex items-center justify-between">
+              <h3 class="font-bold text-rose-900 text-sm flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-rose-600"></i> รายการเร่งด่วนที่ต้องติดตาม
+              </h3>
+              <span class="text-[11px] font-medium text-rose-600">กรุณาดำเนินการและแนบเอกสารให้ครบถ้วน</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${pendingRetro.map(m => `
+                <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-rose-50/30">
+                  <div class="flex items-start gap-3">
+                    <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold mt-0.5">ซ่อมด่วน</span>
+                    <div>
+                      <div class="text-xs font-semibold text-slate-900">${esc(m.maintId)} — ${esc(m.assetName)} ${m.complaintNo ? `<span class="text-blue-600">(ร้องเรียน: ${esc(m.complaintNo)})</span>` : ''}</div>
+                      <div class="text-[11px] text-slate-500">${esc(m.description)}</div>
+                    </div>
+                  </div>
+                  <button onclick="openRetroModal('${esc(m.maintId)}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition">
+                    แนบหนังสือย้อนหลัง & ระบุยอด
+                  </button>
+                </div>
+              `).join('')}
+
+              ${expVehicles.map(v => `
+                <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-amber-50/30">
+                  <div class="flex items-center gap-3">
+                    <span class="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-bold">รถยนต์คอนโด</span>
+                    <div class="text-xs text-slate-800">
+                      <span class="font-semibold">${esc(v.name)} (${esc(v.plateNo)})</span> — ${v.alertText}
+                    </div>
+                  </div>
+                  <button onclick="switchTab('vehicles')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-medium">จัดการรถยนต์</button>
+                </div>
+              `).join('')}
+
+              ${expContracts.map(c => `
+                <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-amber-50/30">
+                  <div class="flex items-center gap-3">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-500 text-white text-[10px] font-bold">สัญญาใกล้หมด</span>
+                    <div class="text-xs text-slate-800">
+                      <span class="font-semibold">${esc(c.title)}</span> (${esc(c.vendorName)}) สิ้นสุดวันที่ ${esc(c.endDate)}
+                    </div>
+                  </div>
+                  <button onclick="switchTab('contracts')" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium">ดูสัญญา</button>
+                </div>
+              `).join('')}
+
+              ${pendingDel.length > 0 ? `
+                <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+                  <div class="flex items-center gap-3">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-700 text-white text-[10px] font-bold">คำขอลบ</span>
+                    <div class="text-xs text-slate-700">มีคำขอยกเลิกข้อมูลรออนุมัติจากแอดมินจำนวน <b>${pendingDel.length}</b> รายการ</div>
+                  </div>
+                  <a href="admin.html" class="px-3 py-1.5 rounded-lg bg-slate-900 text-amber-400 text-xs font-medium">เปิดหน้าแอดมิน</a>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Two Column Grid: Fund Balances + Recent Audit Logs -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade">
+          <!-- Balance by Fund Source -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <i data-lucide="landmark" class="w-4 h-4 text-blue-600"></i> กระทบยอดคงเหลือแยกตามแหล่งเงิน
+              </h3>
+              <button onclick="switchTab('finance')" class="text-xs text-blue-600 hover:underline">ดูบัญชีทั้งหมด →</button>
+            </div>
+            <div class="space-y-3">
+              ${FUND_SOURCES.map(fund => {
+                const f = finSummary.byFund[fund] || { inc: 0, exp: 0, net: 0 };
+                return `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-xs font-semibold text-slate-800">${esc(fund)}</div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">
+                        รับ <span class="text-emerald-600 font-medium">${formatMoney(f.inc)}</span> • จ่าย <span class="text-rose-600 font-medium">${formatMoney(f.exp)}</span>
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <div class="text-sm font-bold ${f.net >= 0 ? 'text-slate-900' : 'text-rose-600'}">${formatMoney(f.net)} ฿</div>
+                      <div class="text-[10px] text-slate-400">คงเหลือ</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Recent Activity -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i> ความเคลื่อนไหวล่าสุด (Audit Log)
+              </h3>
+              <button onclick="switchTab('history')" class="text-xs text-blue-600 hover:underline">ดูประวัติทั้งหมด →</button>
+            </div>
+            <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
+              ${(state.db.auditLogs || []).slice(0, 8).map(log => `
+                <div class="flex items-start gap-3 pb-3 border-b border-slate-100 last:border-0 last:pb-0">
+                  <div class="w-2 h-2 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-semibold text-slate-800 truncate">${esc(log.action)}</span>
+                      <span class="text-[10px] text-slate-400 shrink-0">${esc(log.timestamp)}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">${esc(log.details)}</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">โดย: ${esc(log.actor)} • อ้างอิง: ${esc(log.refId)}</p>
+                  </div>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีประวัติการบันทึก</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+     * VIEW 2: ASSETS & AUTO CODE GENERATOR
+     * ============================================================================ */
+    function renderAssets() {
+      const f = state.filters;
+      const cats = state.db.categories.filter(c => c.status === 'Active');
+      const list = state.db.assets.filter(a => {
+        if (!f.showVoid && a.isVoid) return false;
+        if (f.assetCat !== 'ALL' && a.categoryCode !== f.assetCat) return false;
+        if (f.assetStatus !== 'ALL' && a.status !== f.assetStatus) return false;
+        if (f.assetSearch) {
+          const q = f.assetSearch.toLowerCase();
+          return (a.assetCode + ' ' + a.name + ' ' + a.location + ' ' + (a.plateNo || '')).toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      return `
+        <!-- Toolbar -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openAssetModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4"></i> ลงทะเบียน & ออกเลขครุภัณฑ์
+              </button>
+              <button onclick="openCategoryModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-medium transition">
+                <i data-lucide="folder-plus" class="w-4 h-4"></i> เพิ่มหมวดหมู่ใหม่
+              </button>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input type="checkbox" ${f.showVoid ? 'checked' : ''} onchange="state.filters.showVoid=this.checked; renderCurrentView();" class="rounded text-blue-600" />
+              แสดงรายการที่ถูกยกเลิก (Void)
+            </label>
+          </div>
+
+          <!-- Category Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button onclick="state.filters.assetCat='ALL'; renderCurrentView();"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${f.assetCat === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              ทั้งหมด (${state.db.assets.filter(a=>!a.isVoid).length})
+            </button>
+            ${cats.map(c => {
+              const cnt = state.db.assets.filter(a => !a.isVoid && a.categoryCode === c.code).length;
+              return `
+                <button onclick="state.filters.assetCat='${esc(c.code)}'; renderCurrentView();"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${f.assetCat === c.code ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                  ${esc(c.code)} • ${esc(c.name)} (${cnt})
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Search & Status Filter -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2 relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+              <input type="text" value="${esc(f.assetSearch)}" oninput="state.filters.assetSearch=this.value; renderCurrentView();"
+                placeholder="ค้นหาเลขครุภัณฑ์ ชื่ออุปกรณ์ ตำแหน่ง หรือทะเบียนรถ..."
+                class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500" />
+            </div>
+            <select onchange="state.filters.assetStatus=this.value; renderCurrentView();"
+              class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500">
+              <option value="ALL" ${f.assetStatus==='ALL'?'selected':''}>สถานะครุภัณฑ์ทั้งหมด</option>
+              ${ASSET_STATUSES.map(s => `<option value="${s}" ${f.assetStatus===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <!-- Assets Table -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden animate-fade">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th class="px-4 py-3">เลขครุภัณฑ์</th>
+                  <th class="px-4 py-3">หมวด / ชื่อทรัพย์สิน</th>
+                  <th class="px-4 py-3">ตำแหน่ง / จำนวน</th>
+                  <th class="px-4 py-3">ประวัติซ่อม</th>
+                  <th class="px-4 py-3">สถานะ</th>
+                  <th class="px-4 py-3 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${list.map(a => {
+                  const maintCount = state.db.maintenance.filter(m => !m.isVoid && m.assetCode === a.assetCode).length;
+                  const activeMaint = state.db.maintenance.filter(m => !m.isVoid && m.assetCode === a.assetCode && m.status !== 'ซ่อมเสร็จสิ้น').length;
+                  return `
+                    <tr class="hover:bg-slate-50/80 transition ${a.isVoid ? 'void-row' : ''}">
+                      <td class="px-4 py-3 font-mono font-semibold text-blue-700 whitespace-nowrap">
+                        ${esc(a.assetCode)}
+                        ${a.isVoid ? '<span class="block text-[10px] text-rose-600 font-sans">ยกเลิกโดยแอดมิน</span>' : ''}
+                      </td>
+                      <td class="px-4 py-3">
+                        <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold mr-1">${esc(a.categoryCode)}</span>
+                        <span class="font-semibold text-slate-900">${esc(a.name)}</span>
+                        ${a.plateNo ? `<div class="text-[11px] text-indigo-600 mt-0.5">ทะเบียน: ${esc(a.plateNo)} • ไมล์: ${formatNum(a.mileage)} กม.</div>` : ''}
+                        ${a.docName ? `<div class="mt-0.5">${renderDocChip(a.docName, a.docUrl)}</div>` : ''}
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="text-slate-700">${esc(a.location || '-')}</div>
+                        <div class="text-[11px] text-slate-500">จำนวน: <b>${a.qty || 1}</b> • มูลค่า: ${formatMoney(a.cost)} ฿</div>
+                      </td>
+                      <td class="px-4 py-3 whitespace-nowrap">
+                        <button onclick="openAssetHistoryModal('${esc(a.assetCode)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 text-[11px] font-medium transition">
+                          <i data-lucide="wrench" class="w-3 h-3"></i> ${maintCount} ครั้ง ${activeMaint > 0 ? `<span class="text-rose-600 font-bold">(ค้าง ${activeMaint})</span>` : ''}
+                        </button>
+                      </td>
+                      <td class="px-4 py-3 whitespace-nowrap">
+                        ${renderAssetStatusBadge(a.status)}
+                      </td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap no-strike">
+                        ${!a.isVoid ? `
+                          <div class="inline-flex items-center gap-1">
+                            <button onclick="openMaintenanceModal('${esc(a.assetCode)}')" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700" title="แจ้งซ่อมครุภัณฑ์นี้">
+                              <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="openEditAssetStatusModal('${esc(a.assetCode)}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700" title="เปลี่ยนสถานะ/อัปเดตข้อมูล">
+                              <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="openRequestDeleteModal('Assets', '${esc(a.assetCode)}', '${esc(a.name)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600" title="แจ้งแอดมินขอยกเลิกรายการ">
+                              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                          </div>
+                        ` : '<span class="text-[10px] text-slate-400">Voided</span>'}
+                      </td>
+                    </tr>
+                  `;
+                }).join('') || `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">ไม่พบรายการครุภัณฑ์ตามเงื่อนไขที่ค้นหา</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+     * VIEW 3: CONDO VEHICLES (FLEET, INSURANCE, PRB, DRIVER PAY, PM/CM)
+     * ============================================================================ */
+    function renderVehicles() {
+      const vehicles = state.db.assets.filter(a => !a.isVoid && (a.categoryCode === 'VEH' || a.isVehicle));
+      const vehMaint = state.db.maintenance.filter(m => !m.isVoid && m.categoryCode === 'VEH');
+      const vehFinance = state.db.finance.filter(f => !f.isVoid && (f.refModule === 'Vehicle' || f.category.includes('รถ') || f.category.includes('คนขับ')));
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 animate-fade">
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openAssetModal('VEH')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="car" class="w-4 h-4"></i> เพิ่มรถยนต์คอนโด
+            </button>
+            <button onclick="openDriverPayModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="banknote" class="w-4 h-4"></i> บันทึกค่าตอบแทนคนขับ / ประกัน / พ.ร.บ.
+            </button>
+          </div>
+          <span class="text-xs text-slate-500">รถยนต์ในความดูแลทั้งหมด: <b>${vehicles.length}</b> คัน</span>
+        </div>
+
+        <!-- Vehicle Cards -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 animate-fade">
+          ${vehicles.map(v => {
+            const insDays = daysUntil(v.insuranceExpire);
+            const prbDays = daysUntil(v.prbExpire);
+            const taxDays = daysUntil(v.taxExpire);
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div class="p-5 border-b border-slate-100 flex items-start justify-between gap-3 bg-gradient-to-r from-slate-50 to-white">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-mono text-[11px] font-bold">${esc(v.assetCode)}</span>
+                      ${renderAssetStatusBadge(v.status)}
+                    </div>
+                    <h3 class="font-bold text-slate-900 text-base mt-2">${esc(v.name)}</h3>
+                    <p class="text-xs text-indigo-700 font-semibold mt-0.5">ทะเบียน: ${esc(v.plateNo || '-')} • เลขไมล์ล่าสุด: ${formatNum(v.mileage)} กม.</p>
+                  </div>
+                  <button onclick="openEditAssetStatusModal('${esc(v.assetCode)}')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-xs font-medium text-slate-700">
+                    อัปเดตไมล์/พ.ร.บ.
+                  </button>
+                </div>
+
+                <div class="p-5 space-y-4 flex-1 text-xs">
+                  <!-- Expiry Grid -->
+                  <div class="grid grid-cols-3 gap-2.5">
+                    <div class="p-2.5 rounded-xl border ${expiryBg(insDays)}">
+                      <div class="text-[10px] opacity-75">ประกันภัยหมดอายุ</div>
+                      <div class="font-bold mt-0.5">${esc(v.insuranceExpire || '-')}</div>
+                      <div class="text-[10px] mt-0.5 font-medium">${expiryLabel(insDays)}</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl border ${expiryBg(prbDays)}">
+                      <div class="text-[10px] opacity-75">พ.ร.บ. หมดอายุ</div>
+                      <div class="font-bold mt-0.5">${esc(v.prbExpire || '-')}</div>
+                      <div class="text-[10px] mt-0.5 font-medium">${expiryLabel(prbDays)}</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl border ${expiryBg(taxDays)}">
+                      <div class="text-[10px] opacity-75">ภาษีรถหมดอายุ</div>
+                      <div class="font-bold mt-0.5">${esc(v.taxExpire || '-')}</div>
+                      <div class="text-[10px] mt-0.5 font-medium">${expiryLabel(taxDays)}</div>
+                    </div>
+                  </div>
+
+                  <!-- Driver Info -->
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-[10px] text-slate-400 font-semibold uppercase">คนขับรถประจำ & อัตราค่าตอบแทน</div>
+                      <div class="font-semibold text-slate-800 mt-0.5">${esc(v.driverName || 'ยังไม่ระบุคนขับ')}</div>
+                      <div class="text-[11px] text-slate-500">${esc(v.driverPayInfo || '-')}</div>
+                    </div>
+                    <button onclick="openDriverPayModal('${esc(v.assetCode)}')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium shrink-0">
+                      จ่ายค่าตอบแทน/ต่อประกัน
+                    </button>
+                  </div>
+
+                  <!-- Action Buttons -->
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    <button onclick="openMaintenanceModal('${esc(v.assetCode)}', 'ซ่อมบำรุงตามระยะ')" class="flex-1 py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-center transition">
+                      + ซ่อมบำรุงตามระยะ (PM)
+                    </button>
+                    <button onclick="openMaintenanceModal('${esc(v.assetCode)}', 'ซ่อมกรณีชำรุดเสียหาย')" class="flex-1 py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-center transition">
+                      + แจ้งซ่อมชำรุดเสียหาย (CM)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('') || `
+            <div class="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 text-xs">
+              ยังไม่มีรายการรถยนต์ของคอนโด กรุณากดปุ่ม "เพิ่มรถยนต์คอนโด" ด้านบน
+            </div>
+          `}
+        </div>
+
+        <!-- Vehicle Expense & Repair History -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 animate-fade">
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+            <h3 class="font-bold text-slate-900 text-sm mb-3 flex items-center gap-2">
+              <i data-lucide="wrench" class="w-4 h-4 text-blue-600"></i> ประวัติการซ่อมบำรุงรถยนต์ (ตามระยะ & ชำรุด)
+            </h3>
+            <div class="space-y-2.5 max-h-72 overflow-y-auto">
+              ${vehMaint.map(m => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-slate-900">${esc(m.maintId)} • ${esc(m.repairSubType || 'ซ่อมรถ')}</span>
+                    <span class="font-bold text-rose-600">${formatMoney(m.cost)} ฿</span>
+                  </div>
+                  <p class="text-[11px] text-slate-600 mt-1">${esc(m.description)}</p>
+                  <div class="flex items-center justify-between mt-1.5 text-[10px] text-slate-400">
+                    <span>วันที่ ${esc(m.date)} • ${esc(m.fundSource || '-')}</span>
+                    <span>${renderMaintStatusBadge(m.status)}</span>
+                  </div>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีประวัติการซ่อมรถยนต์</p>'}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+            <h3 class="font-bold text-slate-900 text-sm mb-3 flex items-center gap-2">
+              <i data-lucide="receipt" class="w-4 h-4 text-emerald-600"></i> ประวัติจ่ายค่าตอบแทนคนขับ / ประกัน / พ.ร.บ. / ค่าน้ำมัน
+            </h3>
+            <div class="space-y-2.5 max-h-72 overflow-y-auto">
+              ${vehFinance.map(f => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-slate-900">${esc(f.category)}</span>
+                    <span class="font-bold text-rose-600">- ${formatMoney(f.amount)} ฿</span>
+                  </div>
+                  <p class="text-[11px] text-slate-600 mt-0.5">${esc(f.description)}</p>
+                  <div class="flex items-center justify-between mt-1.5 text-[10px] text-slate-400">
+                    <span>วันที่ ${esc(f.date)} • ใช้เงิน: ${esc(f.fundSource)}</span>
+                    ${f.docName ? renderDocChip(f.docName, f.docUrl) : ''}
+                  </div>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีรายการค่าใช้จ่ายรถยนต์</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+     * VIEW 4: MAINTENANCE & EMERGENCY RETROACTIVE LETTER SYSTEM
+     * ============================================================================ */
+    function renderMaintenance() {
+      const f = state.filters;
+      const list = state.db.maintenance.filter(m => {
+        if (!f.showVoid && m.isVoid) return false;
+        if (f.maintSource !== 'ALL' && m.sourceType !== f.maintSource) return false;
+        if (f.maintUrgent === 'URGENT' && !m.isUrgent) return false;
+        if (f.maintUrgent === 'PENDING_RETRO' && m.retroLetterStatus !== 'รอทำหนังสือย้อนหลัง') return false;
+        if (f.maintSearch) {
+          const q = f.maintSearch.toLowerCase();
+          return (m.maintId + ' ' + m.assetCode + ' ' + m.assetName + ' ' + (m.complaintNo || '') + ' ' + m.description).toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      return `
+        <!-- Toolbar -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openMaintenanceModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> บันทึกงานซ่อมใหม่ / ซ่อมด่วน
+              </button>
+              <button onclick="state.filters.maintUrgent = state.filters.maintUrgent==='PENDING_RETRO' ? 'ALL' : 'PENDING_RETRO'; renderCurrentView();"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${f.maintUrgent==='PENDING_RETRO' ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'}">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> กรองเฉพาะรอหนังสือย้อนหลัง
+              </button>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input type="checkbox" ${f.showVoid ? 'checked' : ''} onchange="state.filters.showVoid=this.checked; renderCurrentView();" class="rounded text-blue-600" />
+              แสดงรายการ Void
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div class="sm:col-span-2 relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+              <input type="text" value="${esc(f.maintSearch)}" oninput="state.filters.maintSearch=this.value; renderCurrentView();"
+                placeholder="ค้นหาเลขใบซ่อม เลขร้องเรียน เลขครุภัณฑ์ หรืออาการเสีย..."
+                class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500" />
+            </div>
+            <select onchange="state.filters.maintSource=this.value; renderCurrentView();"
+              class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500">
+              <option value="ALL" ${f.maintSource==='ALL'?'selected':''}>ที่มาทั้งหมด (ร้องเรียน/ทั่วไป)</option>
+              <option value="ร้องเรียน" ${f.maintSource==='ร้องเรียน'?'selected':''}>มาจากเรื่องร้องเรียน</option>
+              <option value="ทั่วไป" ${f.maintSource==='ทั่วไป'?'selected':''}>ซ่อมทั่วไป / ตามระยะ</option>
+            </select>
+            <select onchange="state.filters.maintUrgent=this.value; renderCurrentView();"
+              class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500">
+              <option value="ALL" ${f.maintUrgent==='ALL'?'selected':''}>ความเร่งด่วนทั้งหมด</option>
+              <option value="URGENT" ${f.maintUrgent==='URGENT'?'selected':''}>เฉพาะซ่อมด่วน</option>
+              <option value="PENDING_RETRO" ${f.maintUrgent==='PENDING_RETRO'?'selected':''}>รอทำหนังสือย้อนหลัง</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Maintenance Table -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden animate-fade">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th class="px-4 py-3">เลขซ่อม / วันที่</th>
+                  <th class="px-4 py-3">ที่มา & ครุภัณฑ์</th>
+                  <th class="px-4 py-3">รายละเอียด / เอกสารแนบ</th>
+                  <th class="px-4 py-3">ค่าใช้จ่าย & แหล่งเงิน</th>
+                  <th class="px-4 py-3">สถานะ / หนังสือย้อนหลัง</th>
+                  <th class="px-4 py-3 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${list.map(m => `
+                  <tr class="hover:bg-slate-50/80 transition ${m.isVoid ? 'void-row' : ''}">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <div class="font-mono font-bold text-slate-900">${esc(m.maintId)}</div>
+                      <div class="text-[11px] text-slate-500">${esc(m.date)}</div>
+                      ${m.isUrgent ? '<span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">ซ่อมด่วน</span>' : ''}
+                    </td>
+                    <td class="px-4 py-3">
+                      ${m.sourceType === 'ร้องเรียน'
+                        ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold mb-1">ร้องเรียน: ${esc(m.complaintNo)}</div>`
+                        : `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium mb-1">ซ่อมทั่วไป / ตามระยะ</div>`}
+                      <div class="font-mono text-[11px] text-indigo-700 font-semibold">${esc(m.assetCode)}</div>
+                      <div class="font-medium text-slate-800">${esc(m.assetName)}</div>
+                    </td>
+                    <td class="px-4 py-3 max-w-xs">
+                      <div class="text-slate-700">${esc(m.description)}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">ผู้ซ่อม: ${esc(m.technician || '-')}</div>
+                      <div class="flex flex-wrap gap-1.5 mt-1">
+                        ${m.docName ? renderDocChip(m.docName, m.docUrl) : '<span class="text-[10px] text-amber-600">ไม่มีเอกสารตั้งต้น</span>'}
+                        ${m.retroDocName ? renderDocChip('หนังสือย้อนหลัง: ' + m.retroDocName, m.retroDocUrl, 'emerald') : ''}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <div class="font-bold text-slate-900">${formatMoney(m.cost)} ฿</div>
+                      <div class="text-[11px] text-slate-500">${esc(m.fundSource || '-')}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap space-y-1">
+                      <div>${renderMaintStatusBadge(m.status)}</div>
+                      ${m.retroLetterStatus === 'รอทำหนังสือย้อนหลัง' ? `
+                        <button onclick="openRetroModal('${esc(m.maintId)}')" class="block px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-semibold">
+                          + ส่งหนังสือย้อนหลัง
+                        </button>
+                      ` : m.retroLetterStatus === 'แนบหนังสือย้อนหลังแล้ว' ? `
+                        <span class="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-medium">แนบหนังสือย้อนหลังแล้ว</span>
+                      ` : ''}
+                      ${m.sourceType === 'ร้องเรียน' ? `
+                        <div class="text-[10px] ${m.complaintSynced === 'อัปเดตผลแล้ว' ? 'text-emerald-600' : 'text-amber-600'}">
+                          ผลร้องเรียน: ${esc(m.complaintSynced || 'รอดำเนินการ')}
+                        </div>
+                      ` : ''}
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap no-strike">
+                      ${!m.isVoid ? `
+                        <div class="inline-flex items-center gap-1">
+                          <button onclick="openUpdateMaintModal('${esc(m.maintId)}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700" title="อัปเดตสถานะซ่อม/แจ้งผลร้องเรียน">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button onclick="openRequestDeleteModal('Maintenance', '${esc(m.maintId)}', '${esc(m.assetName)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600" title="แจ้งแอดมินขอยกเลิกรายการ">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </div>
+                      ` : '<span class="text-[10px] text-slate-400">Voided</span>'}
+                    </td>
+                  </tr>
+                `).join('') || `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">ยังไม่มีรายการซ่อมบำรุง</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+     * VIEW 5: PROCUREMENT & CONTRACTS
+     * ============================================================================ */
+    function renderContracts() {
+      const f = state.filters;
+      const list = state.db.contracts.filter(c => {
+        if (!f.showVoid && c.isVoid) return false;
+        if (f.contractSearch) {
+          const q = f.contractSearch.toLowerCase();
+          return (c.contractId + ' ' + c.title + ' ' + c.vendorName + ' ' + c.responsibleStaff + ' ' + (c.assetCode || '')).toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      return `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3 animate-fade">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1">
+            <button onclick="openContractModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+              <i data-lucide="file-plus-2" class="w-4 h-4"></i> เพิ่มสัญญาจ้าง / จัดซื้อ
+            </button>
+            <div class="relative flex-1 min-w-[220px] max-w-md">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+              <input type="text" value="${esc(f.contractSearch)}" oninput="state.filters.contractSearch=this.value; renderCurrentView();"
+                placeholder="ค้นหาเลขสัญญา ชื่อโครงการ คู่สัญญา หรือผู้รับผิดชอบ..."
+                class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <input type="checkbox" ${f.showVoid ? 'checked' : ''} onchange="state.filters.showVoid=this.checked; renderCurrentView();" class="rounded text-blue-600" />
+            แสดงรายการ Void
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 animate-fade">
+          ${list.map(c => {
+            const remDays = daysUntil(c.endDate);
+            const warDays = daysUntil(c.warrantyExpire);
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3 ${c.isVoid ? 'opacity-60 bg-rose-50/40' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${esc(c.contractId)}</span>
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${esc(c.type)}</span>
+                      ${c.isVoid ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-600 text-white">ยกเลิกโดยแอดมิน</span>' : ''}
+                    </div>
+                    <h3 class="font-bold text-slate-900 text-sm mt-1.5">${esc(c.title)}</h3>
+                    ${c.assetCode ? `<div class="text-[11px] text-blue-600 font-mono mt-0.5">ผูกครุภัณฑ์: ${esc(c.assetCode)}</div>` : ''}
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-base font-bold text-slate-900">${formatMoney(c.cost)} ฿</div>
+                    <span class="inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold">${esc(c.paymentCycle)}</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <div>
+                    <span class="text-[10px] text-slate-400 block">ระยะเวลาสัญญา</span>
+                    <span class="font-semibold text-slate-800">${c.durationVal} ${esc(c.durationUnit)}</span>
+                    <span class="block text-[10px] ${remDays !== null && remDays <= 30 ? 'text-rose-600 font-semibold' : 'text-slate-500'}">
+                      ${esc(c.startDate)} ถึง ${esc(c.endDate)} (${expiryLabel(remDays)})
+                    </span>
+                  </div>
+                  <div>
+                    <span class="text-[10px] text-slate-400 block">การรับประกัน</span>
+                    <span class="font-semibold text-slate-800">${c.warrantyVal ? `${c.warrantyVal} ${esc(c.warrantyUnit)}` : 'ไม่มีประกัน'}</span>
+                    <span class="block text-[10px] ${warDays !== null && warDays >= 0 ? 'text-emerald-600 font-medium' : 'text-slate-500'}">
+                      ${c.warrantyExpire ? `หมดประกัน ${esc(c.warrantyExpire)}` : '-'}
+                    </span>
+                  </div>
+                  <div>
+                    <span class="text-[10px] text-slate-400 block">คู่สัญญา / ผู้ติดต่อ</span>
+                    <span class="font-semibold text-slate-800 block">${esc(c.vendorName)}</span>
+                    <span class="text-[11px] text-slate-600">${esc(c.contactPerson)} (${esc(c.contactPhone)})</span>
+                  </div>
+                  <div>
+                    <span class="text-[10px] text-slate-400 block">ผู้รับผิดชอบนิติฯ & แหล่งเงิน</span>
+                    <span class="font-semibold text-slate-800 block">${esc(c.responsibleStaff)}</span>
+                    <span class="text-[11px] text-indigo-700">${esc(c.fundSource)}</span>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div>${c.docName ? renderDocChip(c.docName, c.docUrl) : '<span class="text-[10px] text-rose-500">ไม่มีเอกสารแนบ</span>'}</div>
+                  ${!c.isVoid ? `
+                    <div class="flex items-center gap-1.5">
+                      <button onclick="openContractPayModal('${esc(c.contractId)}')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">
+                        + บันทึกจ่ายค่างวด
+                      </button>
+                      <button onclick="openRequestDeleteModal('Contracts', '${esc(c.contractId)}', '${esc(c.title)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600" title="แจ้งแอดมินขอยกเลิกรายการ">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('') || `<div class="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 text-xs">ยังไม่มีข้อมูลสัญญาจัดซื้อจัดจ้าง</div>`}
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+     * VIEW 6: FINANCE LEDGER & RECONCILIATION
+     * ============================================================================ */
+    function renderFinance() {
+      const f = state.filters;
+      const summary = calculateFinanceSummary();
+      const list = state.db.finance.filter(tx => {
+        if (!f.showVoid && tx.isVoid) return false;
+        if (f.financeType !== 'ALL' && tx.txType !== f.financeType) return false;
+        if (f.financeFund !== 'ALL' && tx.fundSource !== f.financeFund) return false;
+        if (f.financeSearch) {
+          const q = f.financeSearch.toLowerCase();
+          return (tx.txId + ' ' + tx.category + ' ' + tx.description + ' ' + (tx.receiptNo || '') + ' ' + (tx.refId || '')).toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      return `
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 animate-fade">
+          <div class="bg-emerald-600 text-white rounded-2xl p-5 shadow-sm">
+            <div class="text-xs text-emerald-100">รายรับรวมทั้งหมด (Active)</div>
+            <div class="text-2xl font-bold mt-1">+ ${formatMoney(summary.totalIncome)} ฿</div>
+          </div>
+          <div class="bg-rose-600 text-white rounded-2xl p-5 shadow-sm">
+            <div class="text-xs text-rose-100">รายจ่ายรวมทั้งหมด (Active)</div>
+            <div class="text-2xl font-bold mt-1">- ${formatMoney(summary.totalExpense)} ฿</div>
+          </div>
+          <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm">
+            <div class="text-xs text-slate-300">ยอดคงเหลือสุทธิ (กระทบยอด)</div>
+            <div class="text-2xl font-bold mt-1 ${summary.netBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatMoney(summary.netBalance)} ฿</div>
+          </div>
+        </div>
+
+        <!-- Fund Source Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 animate-fade">
+          ${FUND_SOURCES.map(fund => {
+            const b = summary.byFund[fund] || { inc: 0, exp: 0, net: 0 };
+            return `
+              <div onclick="state.filters.financeFund = state.filters.financeFund==='${esc(fund)}'?'ALL':'${esc(fund)}'; renderCurrentView();"
+                class="cursor-pointer bg-white rounded-xl p-3 border transition ${f.financeFund===fund ? 'border-blue-600 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-300'}">
+                <div class="text-[11px] font-semibold text-slate-600 truncate">${esc(fund)}</div>
+                <div class="text-sm font-bold mt-1 ${b.net >= 0 ? 'text-slate-900' : 'text-rose-600'}">${formatMoney(b.net)} ฿</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">+${formatMoney(b.inc)} / -${formatMoney(b.exp)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Controls -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openFinanceModal('รายรับ')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> บันทึกรายรับ
+              </button>
+              <button onclick="openFinanceModal('รายจ่าย')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="minus-circle" class="w-4 h-4"></i> บันทึกรายจ่าย
+              </button>
+              <button onclick="exportFinanceCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+                <i data-lucide="download" class="w-4 h-4"></i> ส่งออก Excel (CSV)
+              </button>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input type="checkbox" ${f.showVoid ? 'checked' : ''} onchange="state.filters.showVoid=this.checked; renderCurrentView();" class="rounded text-blue-600" />
+              แสดงรายการที่ถูก Void (ไม่นับยอด)
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div class="sm:col-span-2 relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+              <input type="text" value="${esc(f.financeSearch)}" oninput="state.filters.financeSearch=this.value; renderCurrentView();"
+                placeholder="ค้นหารายละเอียด เลขที่ใบเสร็จ เลขอ้างอิง..."
+                class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-500" />
+            </div>
+            <select onchange="state.filters.financeType=this.value; renderCurrentView();"
+              class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+              <option value="ALL" ${f.financeType==='ALL'?'selected':''}>รายรับ & รายจ่ายทั้งหมด</option>
+              <option value="รายรับ" ${f.financeType==='รายรับ'?'selected':''}>เฉพาะรายรับ</option>
+              <option value="รายจ่าย" ${f.financeType==='รายจ่าย'?'selected':''}>เฉพาะรายจ่าย</option>
+            </select>
+            <select onchange="state.filters.financeFund=this.value; renderCurrentView();"
+              class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+              <option value="ALL" ${f.financeFund==='ALL'?'selected':''}>ทุกแหล่งเงิน</option>
+              ${FUND_SOURCES.map(fs => `<option value="${fs}" ${f.financeFund===fs?'selected':''}>${fs}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <!-- Ledger Table -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden animate-fade">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th class="px-4 py-3">รหัส / วันที่</th>
+                  <th class="px-4 py-3">ประเภท / หมวด</th>
+                  <th class="px-4 py-3">รายการ & เอกสารแนบ</th>
+                  <th class="px-4 py-3">แหล่งเงิน</th>
+                  <th class="px-4 py-3 text-right">จำนวนเงิน (บาท)</th>
+                  <th class="px-4 py-3 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${list.map(tx => `
+                  <tr class="hover:bg-slate-50/80 transition ${tx.isVoid ? 'void-row' : ''}">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <div class="font-mono font-semibold text-slate-800">${esc(tx.txId)}</div>
+                      <div class="text-[11px] text-slate-500">${esc(tx.date)}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${tx.txType === 'รายรับ' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                        ${esc(tx.txType)}
+                      </span>
+                      <div class="text-[11px] font-medium text-slate-700 mt-1">${esc(tx.category)}</div>
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="text-slate-800 font-medium">${esc(tx.description)}</div>
+                      <div class="text-[10px] text-slate-400 mt-0.5">
+                        ${tx.receiptNo ? `ใบเสร็จ/ใบสำคัญ: ${esc(tx.receiptNo)} • ` : ''}
+                        ${tx.refId ? `อ้างอิง: ${esc(tx.refId)} • ` : ''}
+                        บันทึกโดย: ${esc(tx.recordedBy || '-')}
+                      </div>
+                      ${tx.docName ? `<div class="mt-1">${renderDocChip(tx.docName, tx.docUrl)}</div>` : ''}
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-medium">${esc(tx.fundSource)}</span>
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap font-bold text-sm ${tx.txType === 'รายรับ' ? 'text-emerald-600' : 'text-rose-600'}">
+                      ${tx.txType === 'รายรับ' ? '+' : '-'} ${formatMoney(tx.amount)}
+                    </td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap no-strike">
+                      ${!tx.isVoid ? `
+                        <button onclick="openRequestDeleteModal('Finance', '${esc(tx.txId)}', '${esc(tx.description)} (${formatMoney(tx.amount)} บ.)')"
+                          class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600" title="แจ้งแอดมินขอยกเลิกรายการ">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      ` : '<span class="text-[10px] text-rose-600 font-semibold">Voided</span>'}
+                    </td>
+                  </tr>
+                `).join('') || `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">ไม่พบรายการทางบัญชี</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+     * VIEW 7: AUDIT HISTORY & DELETE REQUESTS
+     * ============================================================================ */
+    function renderHistory() {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade">
+          <!-- Delete Requests Status -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i> สถานะคำขอยกเลิกข้อมูล (แจ้งแอดมิน)
+              </h3>
+              <a href="admin.html" class="text-xs text-blue-600 font-medium hover:underline">แอดมินอนุมัติที่นี่ →</a>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+              ${(state.db.deleteRequests || []).map(r => `
+                <div class="p-4 text-xs space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono font-bold text-slate-800">${esc(r.reqId)} • [${esc(r.targetSheet)}] ${esc(r.targetId)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      r.status === 'อนุมัติแล้ว' ? 'bg-emerald-100 text-emerald-700' :
+                      r.status === 'ไม่อนุมัติ' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
+                    }">${esc(r.status)}</span>
+                  </div>
+                  <div class="text-slate-700 font-medium">${esc(r.summary)}</div>
+                  <div class="text-slate-500">เหตุผล: ${esc(r.reason)}</div>
+                  <div class="text-[10px] text-slate-400">ผู้ขอ: ${esc(r.requestedBy)} • ${esc(r.requestedAt)} ${r.adminNote ? `| หมายเหตุแอดมิน: ${esc(r.adminNote)}` : ''}</div>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400 text-center py-10">ยังไม่มีคำขอยกเลิกข้อมูล</p>'}
+            </div>
+          </div>
+
+          <!-- Full Audit Trail -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+              <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <i data-lucide="scroll-text" class="w-4 h-4 text-indigo-600"></i> บันทึกประวัติถาวรทั้งหมด (Audit Trail)
+              </h3>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+              ${(state.db.auditLogs || []).map(l => `
+                <div class="p-4 text-xs space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-slate-900">${esc(l.action)}</span>
+                    <span class="text-[10px] text-slate-400">${esc(l.timestamp)}</span>
+                  </div>
+                  <div class="text-slate-600">${esc(l.details)}</div>
+                  <div class="text-[10px] text-slate-400">โมดูล: ${esc(l.module)} • อ้างอิง: ${esc(l.refId)} • โดย: ${esc(l.actor)}</div>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400 text-center py-10">ยังไม่มีประวัติ</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
+     * MODALS & FORMS
+     * ============================================================================ */
+    function openModal(title, htmlContent, maxWidth = 'max-w-2xl') {
+      document.getElementById('modalBox').className = `bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden animate-fade`;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = htmlContent;
+      document.getElementById('modalOverlay').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.add('hidden');
+    }
+
+    /* --- Modal: Add Category --- */
+    function openCategoryModal() {
+      openModal('เพิ่มหมวดหมู่ทรัพย์สินใหม่', `
+        <form onsubmit="submitCategory(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">รหัสหมวด (3 ตัวอังกฤษ) *</label>
+              <input id="catCode" type="text" required maxlength="5" placeholder="เช่น GYM, GAR" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">ชื่อหมวดหมู่ *</label>
+              <input id="catName" type="text" required placeholder="เช่น อุปกรณ์สวนและภูมิทัศน์" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">รายละเอียด / ตัวอย่างอุปกรณ์</label>
+            <textarea id="catDesc" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="ระบุรายละเอียดเพิ่มเติม..."></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnSubmitCat" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">บันทึกหมวดหมู่</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    async function submitCategory(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmitCat');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      try {
+        await callGasApi('addCategory', {
+          code: document.getElementById('catCode').value.trim().toUpperCase(),
+          name: document.getElementById('catName').value.trim(),
+          description: document.getElementById('catDesc').value.trim()
+        });
+        showToast('เพิ่มหมวดหมู่ใหม่สำเร็จ', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false; btn.textContent = 'บันทึกหมวดหมู่';
+      }
+    }
+
+    /* --- Modal: Add Asset + Auto Asset Code Generator --- */
+    function openAssetModal(defaultCat = 'SEC') {
+      const cats = state.db.categories.filter(c => c.status === 'Active');
+      const initialCode = generateNextAssetCode(defaultCat, '01');
+      openModal('ลงทะเบียนครุภัณฑ์ & ออกเลขครุภัณฑ์อัตโนมัติ', `
+        <form onsubmit="submitAsset(event)" class="space-y-4">
+          <!-- Auto Code Banner -->
+          <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-semibold uppercase text-indigo-600">เลขครุภัณฑ์ที่จะถูกสร้างอัตโนมัติ</div>
+              <div id="assetCodePreview" class="font-mono text-lg font-bold text-indigo-900">${initialCode}</div>
+            </div>
+            <span class="text-[11px] text-indigo-600 bg-white px-2.5 py-1 rounded-lg border border-indigo-100">รูปแบบ: CTP-หมวด-ย่อย-ปี-เลขรัน</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">หมวดหมู่ครุภัณฑ์ *</label>
+              <select id="asCat" onchange="onAssetCatChange()" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${cats.map(c => `<option value="${esc(c.code)}" ${c.code===defaultCat?'selected':''}>${esc(c.code)} - ${esc(c.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">รหัสย่อย (2 ตัวอักษร/เลข)</label>
+              <input id="asSub" type="text" value="01" maxlength="4" oninput="onAssetCatChange()" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">ชื่อครุภัณฑ์ / ยี่ห้อ-รุ่น *</label>
+              <input id="asName" type="text" required placeholder="เช่น ไม้กั้นทางเข้าหน้าโครงการ / รถตู้ Toyota" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">จำนวน (หน่วย) *</label>
+              <input id="asQty" type="number" min="1" value="1" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">ตำแหน่งที่ติดตั้ง / เก็บรักษา *</label>
+              <input id="asLoc" type="text" required placeholder="เช่น ประตูหน้าโครงการ, ลานจอดชั้น 1" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">สถานะเริ่มต้น</label>
+              <select id="asStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${ASSET_STATUSES.map(s => `<option value="${s}">${s}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Vehicle Specific Section -->
+          <div id="vehFieldsBox" class="${defaultCat === 'VEH' ? '' : 'hidden'} p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-3">
+            <div class="font-bold text-blue-900 flex items-center gap-1.5">
+              <i data-lucide="car" class="w-4 h-4"></i> ข้อมูลเฉพาะรถยนต์ของคอนโด
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">เลขทะเบียนรถ</label>
+                <input id="asPlate" type="text" placeholder="เช่น ฮธ-4590 กทม." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">เลขไมล์ปัจจุบัน (กม.)</label>
+                <input id="asMileage" type="number" min="0" value="0" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">วันหมดอายุประกันภัย</label>
+                <input id="asInsExp" type="date" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">วันหมดอายุ พ.ร.บ.</label>
+                <input id="asPrbExp" type="date" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">วันหมดอายุภาษีประจำปี</label>
+                <input id="asTaxExp" type="date" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">ชื่อคนขับรถประจำ</label>
+                <input id="asDriver" type="text" placeholder="ชื่อ-สกุล คนขับรถ" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">รายละเอียดค่าตอบแทนคนขับรถ (เงินเดือน/OT/รายวัน)</label>
+              <input id="asDriverPay" type="text" placeholder="เช่น เงินเดือน 16,500 บาท + OT 80 บาท/ชม." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">วันที่จัดซื้อ/รับมอบ</label>
+              <input id="asDate" type="date" value="${getTodayStr()}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ราคาจัดซื้อ (บาท)</label>
+              <input id="asCost" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">รับประกัน (ปี)</label>
+              <input id="asWarranty" type="number" min="0" step="0.5" value="1" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+
+          <!-- Optional auto-post finance -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+              <input id="asRecordFin" type="checkbox" onchange="document.getElementById('asFinBox').classList.toggle('hidden', !this.checked)" class="rounded text-blue-600" />
+              ลงบัญชีรายจ่ายจากการจัดซื้อครุภัณฑ์นี้ทันที
+            </label>
+            <div id="asFinBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">ใช้เงินจากส่วนไหน *</label>
+                <select id="asFund" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl">
+                  ${FUND_SOURCES.map(fs => `<option value="${fs}">${fs}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block font-medium text-slate-600 mb-1">เลขที่ใบเสร็จ/ใบสำคัญจ่าย</label>
+                <input id="asReceipt" type="text" placeholder="เช่น PV-69020" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Mandatory Attachment -->
+          ${renderAttachmentInput('asDoc', 'เอกสารแนบ (ใบเสร็จ/รูปครุภัณฑ์/ทะเบียน) *', true)}
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">หมายเหตุเพิ่มเติม</label>
+            <textarea id="asNote" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnSubmitAsset" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">บันทึกและออกเลขครุภัณฑ์</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function onAssetCatChange() {
+      const cat = document.getElementById('asCat').value;
+      const sub = (document.getElementById('asSub').value || '01').toUpperCase();
+      document.getElementById('assetCodePreview').textContent = generateNextAssetCode(cat, sub);
+      document.getElementById('vehFieldsBox').classList.toggle('hidden', cat !== 'VEH');
+    }
+
+    async function submitAsset(e) {
+      e.preventDefault();
+      const doc = await readAttachment('asDoc', true);
+      if (!doc) return;
+
+      const btn = document.getElementById('btnSubmitAsset');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      try {
+        const cat = document.getElementById('asCat').value;
+        const sub = (document.getElementById('asSub').value || '01').toUpperCase();
+        const pDate = document.getElementById('asDate').value || getTodayStr();
+        const wYears = Number(document.getElementById('asWarranty').value || 0);
+        const wExpire = wYears > 0 ? addDurationStr(pDate, wYears * 12, 'เดือน') : '';
+
+        await callGasApi('addAsset', {
+          assetCode: document.getElementById('assetCodePreview').textContent,
+          categoryCode: cat, subCode: sub,
+          name: document.getElementById('asName').value.trim(),
+          qty: Number(document.getElementById('asQty').value || 1),
+          location: document.getElementById('asLoc').value.trim(),
+          status: document.getElementById('asStatus').value,
+          purchaseDate: pDate,
+          cost: Number(document.getElementById('asCost').value || 0),
+          warrantyYears: wYears, warrantyExpire: wExpire,
+          isVehicle: cat === 'VEH',
+          plateNo: cat === 'VEH' ? document.getElementById('asPlate').value.trim() : '',
+          mileage: cat === 'VEH' ? Number(document.getElementById('asMileage').value || 0) : 0,
+          insuranceExpire: cat === 'VEH' ? document.getElementById('asInsExp').value : '',
+          prbExpire: cat === 'VEH' ? document.getElementById('asPrbExp').value : '',
+          taxExpire: cat === 'VEH' ? document.getElementById('asTaxExp').value : '',
+          driverName: cat === 'VEH' ? document.getElementById('asDriver').value.trim() : '',
+          driverPayInfo: cat === 'VEH' ? document.getElementById('asDriverPay').value.trim() : '',
+          recordFinance: document.getElementById('asRecordFin').checked,
+          fundSource: document.getElementById('asFund').value,
+          receiptNo: document.getElementById('asReceipt').value.trim(),
+          docName: doc.fileName, docUrl: doc.docUrl, fileBase64: doc.fileBase64, mimeType: doc.mimeType,
+          note: document.getElementById('asNote').value.trim()
+        });
+        showToast('ลงทะเบียนและออกเลขครุภัณฑ์สำเร็จ', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false; btn.textContent = 'บันทึกและออกเลขครุภัณฑ์';
+      }
+    }
+
+    /* --- Modal: Edit Asset Status / Vehicle Expiry --- */
+    function openEditAssetStatusModal(assetCode) {
+      const a = state.db.assets.find(x => x.assetCode === assetCode);
+      if (!a) return;
+      openModal(`อัปเดตสถานะ/ข้อมูลครุภัณฑ์ (${a.assetCode})`, `
+        <form onsubmit="submitEditAsset(event, '${esc(a.assetCode)}')" class="space-y-4">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">${esc(a.name)}</div>
+            <div class="text-[11px] text-slate-500">การอัปเดตจะบันทึกประวัติไว้ใน Audit Trail โดยไม่ลบประวัติเดิม</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">สถานะครุภัณฑ์</label>
+              <select id="edStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${ASSET_STATUSES.map(s => `<option value="${s}" ${a.status===s?'selected':''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">จำนวน (หน่วย)</label>
+              <input id="edQty" type="number" min="1" value="${a.qty || 1}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">ตำแหน่งที่ติดตั้ง</label>
+            <input id="edLoc" type="text" value="${esc(a.location || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          ${(a.categoryCode === 'VEH' || a.isVehicle) ? `
+            <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">เลขไมล์ล่าสุด (กม.)</label>
+                <input id="edMileage" type="number" value="${a.mileage || 0}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">คนขับรถประจำ</label>
+                <input id="edDriver" type="text" value="${esc(a.driverName || '')}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">วันหมดอายุประกันภัย</label>
+                <input id="edInsExp" type="date" value="${esc(a.insuranceExpire || '')}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">วันหมดอายุ พ.ร.บ.</label>
+                <input id="edPrbExp" type="date" value="${esc(a.prbExpire || '')}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">วันหมดอายุภาษีรถ</label>
+                <input id="edTaxExp" type="date" value="${esc(a.taxExpire || '')}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block font-medium text-slate-700 mb-1">อัตราค่าตอบแทนคนขับ</label>
+                <input id="edDriverPay" type="text" value="${esc(a.driverPayInfo || '')}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              </div>
+            </div>
+          ` : ''}
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">เหตุผล/หมายเหตุการอัปเดต *</label>
+            <input id="edNote" type="text" required placeholder="เช่น ซ่อมเสร็จแล้วพร้อมใช้งาน / ต่ออายุประกันประจำปี" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnEditAsset" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold">บันทึกการอัปเดต</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitEditAsset(e, assetCode) {
+      e.preventDefault();
+      const a = state.db.assets.find(x => x.assetCode === assetCode);
+      const payload = {
+        assetCode,
+        status: document.getElementById('edStatus').value,
+        qty: Number(document.getElementById('edQty').value || 1),
+        location: document.getElementById('edLoc').value.trim(),
+        changeNote: document.getElementById('edNote').value.trim()
+      };
+      if (a && (a.categoryCode === 'VEH' || a.isVehicle)) {
+        payload.mileage = Number(document.getElementById('edMileage').value || 0);
+        payload.driverName = document.getElementById('edDriver').value.trim();
+        payload.insuranceExpire = document.getElementById('edInsExp').value;
+        payload.prbExpire = document.getElementById('edPrbExp').value;
+        payload.taxExpire = document.getElementById('edTaxExp').value;
+        payload.driverPayInfo = document.getElementById('edDriverPay').value.trim();
+      }
+      try {
+        await callGasApi('updateAsset', payload);
+        showToast('อัปเดตข้อมูลครุภัณฑ์เรียบร้อยแล้ว', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    /* --- Modal: Asset Repair History Viewer --- */
+    function openAssetHistoryModal(assetCode) {
+      const a = state.db.assets.find(x => x.assetCode === assetCode);
+      if (!a) return;
+      const repairs = state.db.maintenance.filter(m => !m.isVoid && m.assetCode === assetCode);
+      const totalCost = repairs.reduce((s, m) => s + Number(m.cost || 0), 0);
+      openModal(`ประวัติการซ่อมของครุภัณฑ์: ${a.assetCode}`, `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-slate-900 text-sm">${esc(a.name)}</div>
+            <div class="text-[11px] text-slate-500">ตำแหน่ง: ${esc(a.location)} • จำนวน: ${a.qty} หน่วย • สถานะ: ${esc(a.status)}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-slate-500">ค่าซ่อมสะสมทั้งหมด (${repairs.length} ครั้ง)</div>
+            <div class="text-base font-bold text-rose-600">${formatMoney(totalCost)} ฿</div>
+          </div>
+        </div>
+        <div class="space-y-2.5 max-h-80 overflow-y-auto">
+          ${repairs.map(m => `
+            <div class="p-3 rounded-xl border border-slate-200 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-blue-700">${esc(m.maintId)} (${esc(m.date)})</span>
+                <span class="font-bold text-slate-900">${formatMoney(m.cost)} ฿</span>
+              </div>
+              <div class="text-slate-700">${esc(m.description)}</div>
+              <div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+                <span>ที่มา: ${esc(m.sourceType)} ${m.complaintNo ? '(' + esc(m.complaintNo) + ')' : ''}</span>
+                <span>• แหล่งเงิน: ${esc(m.fundSource || '-')}</span>
+                <span>• สถานะ: ${esc(m.status)}</span>
+              </div>
+            </div>
+          `).join('') || '<p class="text-center text-slate-400 py-6">ครุภัณฑ์นี้ยังไม่เคยมีประวัติการซ่อมบำรุง</p>'}
+        </div>
+      `);
+    }
+
+    /* --- Modal: New Maintenance Record (Complaint vs General + Urgent Retroactive Logic) --- */
+    function openMaintenanceModal(preselectAsset = '', preselectSubType = 'ซ่อมทั่วไป') {
+      const assets = state.db.assets.filter(a => !a.isVoid);
+      openModal('บันทึกการซ่อมบำรุง / แจ้งซ่อมด่วน', `
+        <form onsubmit="submitMaintenance(event)" class="space-y-4">
+          <!-- Source Type Toggle -->
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <label class="block font-bold text-slate-800">1. ที่มาของงานซ่อมบำรุง *</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+                <input type="radio" name="mtSource" value="ทั่วไป" checked onchange="toggleMaintSourceUI()" class="text-blue-600" />
+                <div>
+                  <div class="font-semibold text-slate-900">ซ่อมทั่วไป / ตามระยะ</div>
+                  <div class="text-[10px] text-slate-500">ระบุแค่เลขครุภัณฑ์</div>
+                </div>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+                <input type="radio" name="mtSource" value="ร้องเรียน" onchange="toggleMaintSourceUI()" class="text-blue-600" />
+                <div>
+                  <div class="font-semibold text-slate-900">ซ่อมจากเรื่องร้องเรียน</div>
+                  <div class="text-[10px] text-slate-500">บังคับใส่เลขที่ร้องเรียน</div>
+                </div>
+              </label>
+            </div>
+            <div id="complaintNoBox" class="hidden pt-1">
+              <label class="block font-semibold text-blue-800 mb-1">เลขที่เรื่องร้องเรียน (Complaint No.) * — เพื่อนำไปอัปเดตผลต่อ</label>
+              <input id="mtComplaintNo" type="text" placeholder="เช่น CMP-69-0155" class="w-full px-3 py-2 bg-white border border-blue-300 rounded-xl" />
+            </div>
+          </div>
+
+          <!-- Asset Selector -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">2. เลขครุภัณฑ์ที่ซ่อมบำรุง *</label>
+              <select id="mtAsset" required class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                <option value="">-- เลือกครุภัณฑ์จากทะเบียน --</option>
+                ${assets.map(a => `<option value="${esc(a.assetCode)}" ${a.assetCode===preselectAsset?'selected':''}>${esc(a.assetCode)} | ${esc(a.name)} ${a.plateNo?'('+esc(a.plateNo)+')':''}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ประเภทการซ่อม</label>
+              <select id="mtSubType" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                <option value="ซ่อมทั่วไป" ${preselectSubType==='ซ่อมทั่วไป'?'selected':''}>ซ่อมทั่วไป</option>
+                <option value="ซ่อมบำรุงตามระยะ" ${preselectSubType==='ซ่อมบำรุงตามระยะ'?'selected':''}>ซ่อมบำรุงตามระยะ (PM)</option>
+                <option value="ซ่อมกรณีชำรุดเสียหาย" ${preselectSubType==='ซ่อมกรณีชำรุดเสียหาย'?'selected':''}>ซ่อมกรณีชำรุดเสียหาย (CM)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Urgent Emergency Toggle -->
+          <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+            <label class="inline-flex items-center gap-2 font-bold text-rose-800 cursor-pointer">
+              <input id="mtUrgent" type="checkbox" onchange="toggleUrgentUI()" class="rounded text-rose-600 w-4 h-4" />
+              กรณีซ่อมด่วนฉุกเฉิน (Emergency Repair)
+            </label>
+            <p class="text-[11px] text-rose-700">หากเป็นงานซ่อมด่วน สามารถบันทึกดำเนินการก่อนได้ แต่ระบบจะขึ้นสถานะ <b>"รอทำหนังสือขออนุมัติย้อนหลัง"</b> เพื่อตามเอกสารและค่าใช้จ่ายจริงภายหลัง</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">วันที่แจ้ง/ดำเนินการ *</label>
+              <input id="mtDate" type="date" value="${getTodayStr()}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ผู้ดำเนินการซ่อม / ร้านค้า</label>
+              <input id="mtTech" type="text" placeholder="ช่างอาคาร / ชื่อบริษัท" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">สถานะงานซ่อม</label>
+              <select id="mtStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${MAINT_STATUSES.map(s => `<option value="${s}">${s}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">รายละเอียดอาการเสีย / รายการซ่อม *</label>
+            <textarea id="mtDesc" rows="2" required placeholder="อธิบายปัญหาและสิ่งที่ดำเนินการซ่อม..." class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+          </div>
+
+          <!-- Cost & Funding Source -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ค่าใช้จ่าย (บาท)</label>
+              <input id="mtCost" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ใช้เงินจากส่วนไหน *</label>
+              <select id="mtFund" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl">
+                ${FUND_SOURCES.map(fs => `<option value="${fs}">${fs}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">เลขที่ใบเสร็จ/ใบสำคัญ</label>
+              <input id="mtReceipt" type="text" placeholder="เช่น PV-69025" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+
+          <!-- Attachment (Required for normal, optional initially for urgent) -->
+          <div id="mtDocWrapper">
+            ${renderAttachmentInput('mtDoc', 'เอกสารแนบ (ใบขออนุมัติ / ใบเสนอราคา / ใบเสร็จ / รูปหน้างาน) *', true)}
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnSubmitMaint" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">บันทึกงานซ่อมบำรุง</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function toggleMaintSourceUI() {
+      const val = document.querySelector('input[name="mtSource"]:checked').value;
+      const box = document.getElementById('complaintNoBox');
+      const inp = document.getElementById('mtComplaintNo');
+      if (val === 'ร้องเรียน') {
+        box.classList.remove('hidden');
+        inp.required = true;
+      } else {
+        box.classList.add('hidden');
+        inp.required = false;
+        inp.value = '';
+      }
+    }
+
+    function toggleUrgentUI() {
+      const isUrgent = document.getElementById('mtUrgent').checked;
+      const label = document.getElementById('mtDocLabel');
+      if (label) {
+        label.textContent = isUrgent
+          ? 'รูปหน้างาน/เอกสารเบื้องต้น (กรณีซ่อมด่วน แนบหนังสือย้อนหลังภายหลังได้)'
+          : 'เอกสารแนบ (ใบขออนุมัติ / ใบเสนอราคา / ใบเสร็จ / รูปหน้างาน) *';
+      }
+    }
+
+    async function submitMaintenance(e) {
+      e.preventDefault();
+      const isUrgent = document.getElementById('mtUrgent').checked;
+      const doc = await readAttachment('mtDoc', !isUrgent);
+      if (!doc && !isUrgent) return;
+
+      const assetCode = document.getElementById('mtAsset').value;
+      const asset = state.db.assets.find(a => a.assetCode === assetCode);
+      if (!asset) { showToast('กรุณาเลือกเลขครุภัณฑ์', 'error'); return; }
+
+      const sourceType = document.querySelector('input[name="mtSource"]:checked').value;
+      const complaintNo = document.getElementById('mtComplaintNo').value.trim();
+      if (sourceType === 'ร้องเรียน' && !complaintNo) {
+        showToast('กรุณาระบุเลขที่เรื่องร้องเรียน', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitMaint');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      try {
+        await callGasApi('addMaintenance', {
+          date: document.getElementById('mtDate').value,
+          sourceType, complaintNo,
+          assetCode: asset.assetCode,
+          assetName: asset.name,
+          categoryCode: asset.categoryCode,
+          repairSubType: document.getElementById('mtSubType').value,
+          isUrgent,
+          description: document.getElementById('mtDesc').value.trim(),
+          cost: Number(document.getElementById('mtCost').value || 0),
+          fundSource: document.getElementById('mtFund').value,
+          receiptNo: document.getElementById('mtReceipt').value.trim(),
+          status: document.getElementById('mtStatus').value,
+          technician: document.getElementById('mtTech').value.trim(),
+          recordExpenseNow: !isUrgent,
+          docName: doc ? doc.fileName : '',
+          docUrl: doc ? doc.docUrl : '',
+          fileBase64: doc ? doc.fileBase64 : '',
+          mimeType: doc ? doc.mimeType : ''
+        });
+        showToast(isUrgent ? 'เปิดงานซ่อมด่วนแล้ว กรุณาส่งหนังสือขออนุมัติย้อนหลังเมื่อเสร็จสิ้น' : 'บันทึกงานซ่อมบำรุงและลงบัญชีเรียบร้อย', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false; btn.textContent = 'บันทึกงานซ่อมบำรุง';
+      }
+    }
+
+    /* --- Modal: Submit Retroactive Approval Letter for Urgent Repair --- */
+    function openRetroModal(maintId) {
+      const m = state.db.maintenance.find(x => x.maintId === maintId);
+      if (!m) return;
+      openModal(`แนบหนังสือขออนุมัติย้อนหลัง (${m.maintId})`, `
+        <form onsubmit="submitRetroLetter(event, '${esc(m.maintId)}')" class="space-y-4">
+          <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+            <div class="font-bold text-rose-900">งานซ่อมด่วน: ${esc(m.assetName)} (${esc(m.assetCode)})</div>
+            <div class="text-slate-600">${esc(m.description)}</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ค่าใช้จ่ายจริง (บาท) *</label>
+              <input id="rtCost" type="number" min="0" step="0.01" required value="${m.cost || 0}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ใช้เงินจากส่วนไหน *</label>
+              <select id="rtFund" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${FUND_SOURCES.map(fs => `<option value="${fs}" ${m.fundSource===fs?'selected':''}>${fs}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">เลขที่ใบเสร็จ/ใบสำคัญ</label>
+              <input id="rtReceipt" type="text" placeholder="เช่น PV-69030" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">อัปเดตสถานะงานซ่อม</label>
+            <select id="rtStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+              ${MAINT_STATUSES.map(s => `<option value="${s}" ${s==='ซ่อมเสร็จสิ้น'?'selected':''}>${s}</option>`).join('')}
+            </select>
+          </div>
+          ${renderAttachmentInput('rtDoc', 'แนบหนังสือชี้แจง/ขออนุมัติย้อนหลัง + ใบเสร็จ *', true)}
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnRetro" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold">ส่งหนังสือย้อนหลังและลงบัญชี</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitRetroLetter(e, maintId) {
+      e.preventDefault();
+      const doc = await readAttachment('rtDoc', true);
+      if (!doc) return;
+      const btn = document.getElementById('btnRetro');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      try {
+        await callGasApi('updateMaintenance', {
+          maintId,
+          isRetroSubmit: true,
+          retroLetterStatus: 'แนบหนังสือย้อนหลังแล้ว',
+          retroDocName: doc.fileName,
+          retroDocUrl: doc.docUrl,
+          fileBase64: doc.fileBase64,
+          mimeType: doc.mimeType,
+          cost: Number(document.getElementById('rtCost').value || 0),
+          fundSource: document.getElementById('rtFund').value,
+          receiptNo: document.getElementById('rtReceipt').value.trim(),
+          status: document.getElementById('rtStatus').value
+        });
+        showToast('บันทึกหนังสือขออนุมัติย้อนหลังและลงบัญชีเรียบร้อย', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false; btn.textContent = 'ส่งหนังสือย้อนหลังและลงบัญชี';
+      }
+    }
+
+    /* --- Modal: Update Maintenance Status & Sync Complaint --- */
+    function openUpdateMaintModal(maintId) {
+      const m = state.db.maintenance.find(x => x.maintId === maintId);
+      if (!m) return;
+      openModal(`อัปเดตสถานะงานซ่อม (${m.maintId})`, `
+        <form onsubmit="submitUpdateMaint(event, '${esc(m.maintId)}')" class="space-y-4">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-900">${esc(m.assetName)} (${esc(m.assetCode)})</div>
+            ${m.complaintNo ? `<div class="text-blue-700 font-semibold mt-0.5">เลขที่เรื่องร้องเรียน: ${esc(m.complaintNo)}</div>` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">สถานะงานซ่อม</label>
+              <select id="umStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${MAINT_STATUSES.map(s => `<option value="${s}" ${m.status===s?'selected':''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            ${m.sourceType === 'ร้องเรียน' ? `
+              <div>
+                <label class="block font-semibold text-blue-700 mb-1">สถานะการแจ้งผลกลับเรื่องร้องเรียน</label>
+                <select id="umCompSync" class="w-full px-3 py-2 border border-blue-300 rounded-xl">
+                  <option value="รอดำเนินการ" ${m.complaintSynced==='รอดำเนินการ'?'selected':''}>รอดำเนินการ</option>
+                  <option value="อัปเดตผลแล้ว" ${m.complaintSynced==='อัปเดตผลแล้ว'?'selected':''}>อัปเดตผลกลับลูกบ้านแล้ว</option>
+                </select>
+              </div>
+            ` : ''}
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold">บันทึกสถานะ</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    async function submitUpdateMaint(e, maintId) {
+      e.preventDefault();
+      const compEl = document.getElementById('umCompSync');
+      try {
+        await callGasApi('updateMaintenance', {
+          maintId,
+          status: document.getElementById('umStatus').value,
+          complaintSynced: compEl ? compEl.value : '-'
+        });
+        showToast('อัปเดตสถานะงานซ่อมเรียบร้อย', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    /* --- Modal: Add Contract / Procurement --- */
+    function openContractModal() {
+      const cats = state.db.categories.filter(c => c.status === 'Active');
+      const assets = state.db.assets.filter(a => !a.isVoid);
+      openModal('บันทึกสัญญาจ้าง / การจัดซื้อจัดจ้าง', `
+        <form onsubmit="submitContract(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ประเภทงาน *</label>
+              <select id="ctType" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                <option value="สัญญาจ้างบริการ">สัญญาจ้างบริการ (MA)</option>
+                <option value="จ้างเหมาซ่อม">จ้างเหมาซ่อม/ปรับปรุง</option>
+                <option value="จัดซื้อครุภัณฑ์">จัดซื้อครุภัณฑ์/สิ่งของ</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">ชื่อสัญญา / รายการจัดซื้อจัดจ้าง *</label>
+              <input id="ctTitle" type="text" required placeholder="เช่น สัญญาจ้างดูแลลิฟต์โดยสารรายปี" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">หมวดหมู่ที่เกี่ยวข้อง</label>
+              <select id="ctCat" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${cats.map(c => `<option value="${esc(c.code)}">${esc(c.code)} - ${esc(c.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ผูกเลขครุภัณฑ์ (ถ้ามี)</label>
+              <select id="ctAsset" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                <option value="">-- ไม่ผูกครุภัณฑ์เฉพาะเจาะจง --</option>
+                ${assets.map(a => `<option value="${esc(a.assetCode)}">${esc(a.assetCode)} | ${esc(a.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Duration & Warranty -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">วันเริ่มสัญญา *</label>
+              <input id="ctStart" type="date" value="${getTodayStr()}" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ระยะเวลาสัญญา *</label>
+              <div class="flex gap-1.5">
+                <input id="ctDurVal" type="number" min="1" value="1" required class="w-20 px-2.5 py-2 bg-white border border-slate-300 rounded-xl" />
+                <select id="ctDurUnit" class="flex-1 px-2.5 py-2 bg-white border border-slate-300 rounded-xl">
+                  <option value="วัน">วัน</option>
+                  <option value="เดือน">เดือน</option>
+                  <option value="ปี" selected>ปี</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ระยะรับประกัน</label>
+              <div class="flex gap-1.5">
+                <input id="ctWarVal" type="number" min="0" value="1" class="w-20 px-2.5 py-2 bg-white border border-slate-300 rounded-xl" />
+                <select id="ctWarUnit" class="flex-1 px-2.5 py-2 bg-white border border-slate-300 rounded-xl">
+                  <option value="เดือน">เดือน</option>
+                  <option value="ปี" selected>ปี</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contacts & Responsible -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ชื่อบริษัท / ผู้รับจ้าง *</label>
+              <input id="ctVendor" type="text" required placeholder="ชื่อบริษัทคู่สัญญา" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ผู้รับผิดชอบฝ่ายนิติบุคคล *</label>
+              <input id="ctStaff" type="text" required value="${esc(state.staffName)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ชื่อผู้ประสานงานคู่สัญญา (ติดต่อใคร) *</label>
+              <input id="ctContact" type="text" required placeholder="เช่น คุณสมศักดิ์ (ฝ่ายขาย/ช่าง)" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">เบอร์โทร / Line ID ติดต่อ *</label>
+              <input id="ctPhone" type="text" required placeholder="เช่น 081-234-5678 / Line: @vendor" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+
+          <!-- Cost & Payment Cycle -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ค่าใช้จ่าย (บาท) *</label>
+              <input id="ctCost" type="number" min="0" step="0.01" required placeholder="0.00" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">รอบการจ่าย *</label>
+              <select id="ctCycle" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl">
+                <option value="รายเดือน">รายเดือน</option>
+                <option value="รายปี">รายปี</option>
+                <option value="รายวัน">รายวัน</option>
+                <option value="รายไตรมาส">รายไตรมาส</option>
+                <option value="จ่ายครั้งเดียว">จ่ายครั้งเดียว</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">ใช้เงินจากส่วนไหน *</label>
+              <select id="ctFund" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl">
+                ${FUND_SOURCES.map(fs => `<option value="${fs}">${fs}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+            <input id="ctRecordPay" type="checkbox" class="rounded text-blue-600" />
+            บันทึกยอดจ่ายงวดแรกเข้าบัญชีรายจ่ายทันที
+          </label>
+
+          ${renderAttachmentInput('ctDoc', 'เอกสารแนบ (สัญญาจ้าง / ใบเสนอราคา / PO) *', true)}
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnSubmitContract" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">บันทึกสัญญา</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitContract(e) {
+      e.preventDefault();
+      const doc = await readAttachment('ctDoc', true);
+      if (!doc) return;
+      const btn = document.getElementById('btnSubmitContract');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      try {
+        const startDate = document.getElementById('ctStart').value;
+        const durVal = Number(document.getElementById('ctDurVal').value || 1);
+        const durUnit = document.getElementById('ctDurUnit').value;
+        const endDate = addDurationStr(startDate, durVal, durUnit);
+
+        const warVal = Number(document.getElementById('ctWarVal').value || 0);
+        const warUnit = document.getElementById('ctWarUnit').value;
+        const warrantyExpire = warVal > 0 ? addDurationStr(startDate, warVal, warUnit) : '';
+
+        await callGasApi('addContract', {
+          type: document.getElementById('ctType').value,
+          title: document.getElementById('ctTitle').value.trim(),
+          categoryCode: document.getElementById('ctCat').value,
+          assetCode: document.getElementById('ctAsset').value,
+          vendorName: document.getElementById('ctVendor').value.trim(),
+          contactPerson: document.getElementById('ctContact').value.trim(),
+          contactPhone: document.getElementById('ctPhone').value.trim(),
+          responsibleStaff: document.getElementById('ctStaff').value.trim(),
+          startDate, durationVal: durVal, durationUnit: durUnit, endDate,
+          warrantyVal: warVal, warrantyUnit: warUnit, warrantyExpire,
+          cost: Number(document.getElementById('ctCost').value || 0),
+          paymentCycle: document.getElementById('ctCycle').value,
+          fundSource: document.getElementById('ctFund').value,
+          status: 'กำลังดำเนินการ',
+          recordFirstPayment: document.getElementById('ctRecordPay').checked,
+          docName: doc.fileName, docUrl: doc.docUrl, fileBase64: doc.fileBase64, mimeType: doc.mimeType
+        });
+        showToast('บันทึกสัญญาจัดซื้อจัดจ้างเรียบร้อย', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false; btn.textContent = 'บันทึกสัญญา';
+      }
+    }
+
+    function openContractPayModal(contractId) {
+      const c = state.db.contracts.find(x => x.contractId === contractId);
+      if (!c) return;
+      openFinanceModal('รายจ่าย', {
+        category: 'ค่าจ้างเหมา/สัญญาบริการ',
+        description: `จ่ายค่าสัญญา (${c.contractId}): ${c.title} - ${c.vendorName}`,
+        amount: c.cost,
+        fundSource: c.fundSource,
+        refModule: 'Contract',
+        refId: c.contractId
+      });
+    }
+
+    /* --- Modal: Driver Compensation / Insurance / PRB Payment --- */
+    function openDriverPayModal(assetCode = '') {
+      const vehicles = state.db.assets.filter(a => !a.isVoid && (a.categoryCode === 'VEH' || a.isVehicle));
+      const v = vehicles.find(x => x.assetCode === assetCode) || vehicles[0];
+      openFinanceModal('รายจ่าย', {
+        category: 'ค่าตอบแทน/OT คนขับรถ',
+        description: v ? `จ่ายค่าตอบแทนคนขับรถ/ประกัน/พ.ร.บ. (${v.name} ${v.plateNo})` : 'ค่าใช้จ่ายรถยนต์คอนโด',
+        amount: '',
+        fundSource: 'เงินค่าส่วนกลาง',
+        refModule: 'Vehicle',
+        refId: v ? v.assetCode : ''
+      });
+    }
+
+    /* --- Modal: Record Finance (Income / Expense) --- */
+    function openFinanceModal(txType = 'รายรับ', preset = {}) {
+      const cats = txType === 'รายรับ' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      openModal(txType === 'รายรับ' ? 'บันทึกรายรับเข้าบัญชีโครงการ' : 'บันทึกรายจ่ายโครงการ', `
+        <form onsubmit="submitFinance(event, '${txType}', '${esc(preset.refModule || 'Manual')}', '${esc(preset.refId || '')}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">วันที่ทำรายการ *</label>
+              <input id="fnDate" type="date" value="${getTodayStr()}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">${txType === 'รายรับ' ? 'ได้เงินจากหมวดไหน *' : 'หมวดหมู่รายจ่าย *'}</label>
+              <select id="fnCat" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${cats.map(c => `<option value="${c}" ${preset.category===c?'selected':''}>${c}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">รายละเอียด (ได้เงินจากอะไร / จ่ายค่าอะไร) *</label>
+            <input id="fnDesc" type="text" required value="${esc(preset.description || '')}" placeholder="ระบุรายละเอียดให้ชัดเจนเพื่อการกระทบยอด..." class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">จำนวนเงิน (บาท) *</label>
+              <input id="fnAmount" type="number" min="0.01" step="0.01" required value="${preset.amount || ''}" placeholder="0.00" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">${txType === 'รายรับ' ? 'นำเข้าบัญชี/แหล่งเงิน *' : 'ใช้เงินจากส่วนไหน *'}</label>
+              <select id="fnFund" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                ${FUND_SOURCES.map(fs => `<option value="${fs}" ${preset.fundSource===fs?'selected':''}>${fs}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">เลขที่ใบเสร็จ / ใบสำคัญ</label>
+              <input id="fnReceipt" type="text" placeholder="เช่น RV-69010 / PV-69022" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+            </div>
+          </div>
+
+          ${renderAttachmentInput('fnDoc', 'เอกสารแนบ (สลิปโอนเงิน / ใบเสร็จ / ใบสำคัญรับ-จ่าย) *', true)}
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnSubmitFin" class="px-5 py-2 rounded-xl ${txType==='รายรับ'?'bg-emerald-600 hover:bg-emerald-700':'bg-rose-600 hover:bg-rose-700'} text-white font-semibold">
+              บันทึก${txType}
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitFinance(e, txType, refModule, refId) {
+      e.preventDefault();
+      const doc = await readAttachment('fnDoc', true);
+      if (!doc) return;
+      const btn = document.getElementById('btnSubmitFin');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      try {
+        await callGasApi('addFinance', {
+          date: document.getElementById('fnDate').value,
+          txType,
+          category: document.getElementById('fnCat').value,
+          description: document.getElementById('fnDesc').value.trim(),
+          amount: Number(document.getElementById('fnAmount').value),
+          fundSource: document.getElementById('fnFund').value,
+          receiptNo: document.getElementById('fnReceipt').value.trim(),
+          refModule, refId,
+          docName: doc.fileName, docUrl: doc.docUrl, fileBase64: doc.fileBase64, mimeType: doc.mimeType
+        });
+        showToast(`บันทึก${txType}เข้าบัญชีเรียบร้อย`, 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false; btn.textContent = `บันทึก${txType}`;
+      }
+    }
+
+    /* --- Modal: Request Delete (Notify Admin — No Direct Delete!) --- */
+    function openRequestDeleteModal(targetSheet, targetId, summary) {
+      openModal('แจ้งแอดมินขอยกเลิกข้อมูล (ไม่ลบประวัติเดิม)', `
+        <form onsubmit="submitDeleteRequest(event, '${esc(targetSheet)}', '${esc(targetId)}', '${esc(summary)}')" class="space-y-4">
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
+            <div class="font-bold flex items-center gap-1.5"><i data-lucide="shield-alert" class="w-4 h-4"></i> ระบบไม่อนุญาตให้ลบข้อมูลโดยตรง</div>
+            <p class="text-[11px]">เพื่อความถูกต้องในการกระทบยอดรายรับ-รายจ่าย ระบบจะส่งคำขอยกเลิกไปยังหน้าผู้ดูแลระบบ (Admin Panel) เพื่อตรวจสอบและอนุมัติด้วยรหัสแอดมิน</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[10px] text-slate-400">รายการที่ขอยกเลิก</div>
+            <div class="font-bold text-slate-900">[${esc(targetSheet)}] ${esc(targetId)}</div>
+            <div class="text-slate-600">${esc(summary)}</div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">ระบุเหตุผลในการขอยกเลิกข้อมูล *</label>
+            <textarea id="delReason" rows="3" required placeholder="เช่น บันทึกซ้ำซ้อน / ใส่ตัวเลขผิดรายการ..." class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" id="btnReqDel" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold">ส่งคำขอถึงแอดมิน</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    async function submitDeleteRequest(e, targetSheet, targetId, summary) {
+      e.preventDefault();
+      const btn = document.getElementById('btnReqDel');
+      btn.disabled = true; btn.textContent = 'กำลังส่งคำขอ...';
+      try {
+        await callGasApi('requestDelete', {
+          targetSheet, targetId, summary,
+          reason: document.getElementById('delReason').value.trim()
+        });
+        showToast('ส่งคำขอยกเลิกข้อมูลถึงแอดมินแล้ว กรุณาแจ้งแอดมินเพื่อตรวจสอบ', 'success');
+        closeModal();
+        loadAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false; btn.textContent = 'ส่งคำขอถึงแอดมิน';
+      }
+    }
+
+    /* --- Modal: Settings & Google Apps Script Connection --- */
+    function openSettingsModal() {
+      openModal('ตั้งค่าเชื่อมต่อ Google Apps Script & Google Sheet', `
+        <div class="space-y-4">
+          <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 space-y-1.5 text-blue-900">
+            <div class="font-bold">Google Sheet เป้าหมายของระบบ:</div>
+            <a href="${SHEET_DIRECT_URL}" target="_blank" class="text-[11px] underline break-all text-blue-700">${SHEET_DIRECT_URL}</a>
+            <p class="text-[11px] text-blue-800 pt-1">เมื่อนำไฟล์ <b>code.gs</b> ไป Deploy เป็น Web App (สิทธิ์: Anyone) แล้ว ให้นำ URL ที่ได้มาวางด้านล่าง ระบบจะสร้างชีทและหัวข้อให้อัตโนมัติครับ</p>
+          </div>
+
+          <form onsubmit="saveApiSettings(event)" class="space-y-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Google Apps Script Web App URL</label>
+              <input id="apiUrlInput" type="url" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/...../exec"
+                class="w-full px-3 py-2.5 border border-slate-300 rounded-xl font-mono text-[11px]" />
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" onclick="clearApiUrl()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-medium">สลับเป็น Demo Mode</button>
+              <div class="flex gap-2">
+                <button type="button" onclick="triggerInitDatabase()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">สร้างชีท & หัวข้ออัตโนมัติ</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">บันทึก URL</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="pt-3 border-t border-slate-200 flex items-center justify-between">
+            <span class="text-[11px] text-slate-500">ต้องการรีเซ็ตข้อมูลทดลอง (Demo Mode)?</span>
+            <button onclick="resetDemoData()" class="text-[11px] text-rose-600 hover:underline font-medium">รีเซ็ตข้อมูลตัวอย่าง</button>
+          </div>
+        </div>
+      `, 'max-w-xl');
+    }
+
+    function saveApiSettings(e) {
+      e.preventDefault();
+      const url = document.getElementById('apiUrlInput').value.trim();
+      state.apiUrl = url;
+      localStorage.setItem(STORAGE_URL_KEY, url);
+      updateConnectionUI();
+      showToast('บันทึก Web App URL แล้ว กำลังดึงข้อมูล...', 'success');
+      closeModal();
+      loadAllData(true);
+    }
+
+    function clearApiUrl() {
+      state.apiUrl = '';
+      localStorage.removeItem(STORAGE_URL_KEY);
+      updateConnectionUI();
+      showToast('สลับกลับเป็น Demo Mode เรียบร้อย', 'info');
+      closeModal();
+      loadAllData();
+    }
+
+    async function triggerInitDatabase() {
+      const url = document.getElementById('apiUrlInput').value.trim();
+      if (!url || !url.startsWith('http')) {
+        showToast('กรุณากรอก Google Apps Script Web App URL ก่อนครับ', 'error');
+        return;
+      }
+      state.apiUrl = url;
+      localStorage.setItem(STORAGE_URL_KEY, url);
+      updateConnectionUI();
+      try {
+        showToast('กำลังเชื่อมต่อและสร้างหัวข้อใน Google Sheet...', 'info');
+        await callGasApi('initDatabase', {});
+        showToast('สร้างชีทและหัวข้อทั้งหมดใน Google Sheet อัตโนมัติสำเร็จ!', 'success');
+        closeModal();
+        loadAllData(true);
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
+      }
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_DEMO_KEY);
+      showToast('รีเซ็ตข้อมูลตัวอย่างเรียบร้อย', 'info');
+      closeModal();
+      loadAllData();
+    }
+
+    /* ============================================================================
+     * HELPER FUNCTIONS (Attachments, Calculations, Formatters, Export)
+     * ============================================================================ */
+    function renderAttachmentInput(prefix, labelText, required = true) {
+      return `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-2">
+          <label id="${prefix}Label" class="block font-semibold text-slate-700">${labelText}</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <input id="${prefix}File" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              <div class="text-[10px] text-slate-400 mt-1">อัปโหลดไฟล์ (ไม่เกิน 4MB — เก็บเข้า Google Drive อัตโนมัติเมื่อต่อ Sheet)</div>
+            </div>
+            <div>
+              <input id="${prefix}Url" type="url" placeholder="หรือวางลิงก์ Google Drive / เอกสาร..."
+                class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px]" />
+              <div class="text-[10px] text-slate-400 mt-1">เลือกอัปโหลดไฟล์ หรือ วางลิงก์ อย่างใดอย่างหนึ่ง</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function readAttachment(prefix, isRequired) {
+      return new Promise((resolve) => {
+        const fileInput = document.getElementById(prefix + 'File');
+        const urlInput = document.getElementById(prefix + 'Url');
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        const urlVal = urlInput ? urlInput.value.trim() : '';
+
+        if (!file && !urlVal) {
+          if (isRequired) {
+            showToast('กรุณาแนบไฟล์เอกสาร หรือวางลิงก์เอกสารให้ครบถ้วนก่อนบันทึก', 'error');
+            resolve(null);
+          } else {
+            resolve({ fileName: '', docUrl: '', fileBase64: '', mimeType: '' });
+          }
+          return;
+        }
+
+        if (file) {
+          if (file.size > 4.5 * 1024 * 1024) {
+            showToast('ขนาดไฟล์ใหญ่เกิน 4.5MB กรุณาย่อไฟล์หรือวางเป็นลิงก์ Google Drive แทน', 'error');
+            resolve(null);
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const base64 = reader.result.split(',')[1];
+            resolve({
+              fileName: file.name,
+              docUrl: urlVal,
+              fileBase64: state.isDemo ? '' : base64, // avoid bloating localStorage in demo mode
+              mimeType: file.type || 'application/octet-stream'
+            });
+          };
+          reader.readAsDataURL(file);
+        } else {
+          resolve({ fileName: 'ลิงก์เอกสารแนบ', docUrl: urlVal, fileBase64: '', mimeType: '' });
+        }
+      });
+    }
+
+    function renderDocChip(name, url, tone = 'blue') {
+      const cls = tone === 'emerald'
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : 'bg-blue-50 text-blue-700 border-blue-200';
+      if (url && url.startsWith('http')) {
+        return `<a href="${esc(url)}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border ${cls} text-[10px] font-medium hover:underline">
+          <i data-lucide="paperclip" class="w-3 h-3"></i> ${esc(name)}
+        </a>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border ${cls} text-[10px] font-medium">
+        <i data-lucide="paperclip" class="w-3 h-3"></i> ${esc(name)}
+      </span>`;
+    }
+
+    function generateNextAssetCode(catCode, subCode = '01') {
+      const thYear = getThaiYear2Digit();
+      const cleanCat = (catCode || 'GEN').toUpperCase();
+      const cleanSub = (subCode || '01').toUpperCase().replace(/[^A-Z0-9]/g, '') || '01';
+      const prefix = `CTP-${cleanCat}-${cleanSub}-${thYear}-`;
+      let maxNum = 0;
+      (state.db.assets || []).forEach(a => {
+        if (a.assetCode && a.assetCode.startsWith(prefix)) {
+          const n = parseInt(a.assetCode.split('-').pop(), 10);
+          if (!isNaN(n) && n > maxNum) maxNum = n;
+        }
+      });
+      return prefix + String(maxNum + 1).padStart(4, '0');
+    }
+
+    function generateNextId(arr, field, prefix) {
+      let maxNum = 0;
+      (arr || []).forEach(item => {
+        const val = String(item[field] || '');
+        if (val.startsWith(prefix)) {
+          const n = parseInt(val.replace(prefix, ''), 10);
+          if (!isNaN(n) && n > maxNum) maxNum = n;
+        }
+      });
+      return prefix + String(maxNum + 1).padStart(4, '0');
+    }
+
+    function calculateFinanceSummary() {
+      let totalIncome = 0, totalExpense = 0;
+      const byFund = {};
+      FUND_SOURCES.forEach(f => { byFund[f] = { inc: 0, exp: 0, net: 0 }; });
+
+      (state.db.finance || []).forEach(tx => {
+        if (tx.isVoid) return;
+        const amt = Number(tx.amount || 0);
+        const fund = byFund[tx.fundSource] ? tx.fundSource : 'อื่นๆ';
+        if (tx.txType === 'รายรับ') {
+          totalIncome += amt;
+          byFund[fund].inc += amt;
+          byFund[fund].net += amt;
+        } else {
+          totalExpense += amt;
+          byFund[fund].exp += amt;
+          byFund[fund].net -= amt;
+        }
+      });
+      return { totalIncome, totalExpense, netBalance: totalIncome - totalExpense, byFund };
+    }
+
+    function getExpiringVehicles() {
+      const alerts = [];
+      (state.db.assets || []).filter(a => !a.isVoid && (a.categoryCode === 'VEH' || a.isVehicle)).forEach(v => {
+        const msgs = [];
+        const ins = daysUntil(v.insuranceExpire);
+        const prb = daysUntil(v.prbExpire);
+        const tax = daysUntil(v.taxExpire);
+        if (ins !== null && ins <= 30) msgs.push(`ประกันภัย (${expiryLabel(ins)})`);
+        if (prb !== null && prb <= 30) msgs.push(`พ.ร.บ. (${expiryLabel(prb)})`);
+        if (tax !== null && tax <= 30) msgs.push(`ภาษีรถ (${expiryLabel(tax)})`);
+        if (msgs.length > 0) alerts.push({ ...v, alertText: msgs.join(' • ') });
+      });
+      return alerts;
+    }
+
+    function getExpiringContracts() {
+      return (state.db.contracts || []).filter(c => {
+        if (c.isVoid) return false;
+        const d = daysUntil(c.endDate);
+        return d !== null && d <= 30;
+      });
+    }
+
+    function renderAssetStatusBadge(status) {
+      const map = {
+        'ปกติ/พร้อมใช้งาน': 'bg-emerald-100 text-emerald-800',
+        'อยู่ระหว่างซ่อมบำรุง': 'bg-amber-100 text-amber-800',
+        'ชำรุด/รออะไหล่': 'bg-rose-100 text-rose-800',
+        'รอจำหน่าย': 'bg-slate-200 text-slate-700'
+      };
+      return `<span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${map[status] || 'bg-slate-100 text-slate-700'}">${esc(status)}</span>`;
+    }
+
+    function renderMaintStatusBadge(status) {
+      const map = {
+        'รอดำเนินการ': 'bg-slate-100 text-slate-700',
+        'กำลังซ่อม': 'bg-blue-100 text-blue-800',
+        'รออะไหล่': 'bg-amber-100 text-amber-800',
+        'ซ่อมเสร็จสิ้น': 'bg-emerald-100 text-emerald-800'
+      };
+      return `<span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${map[status] || 'bg-slate-100 text-slate-700'}">${esc(status)}</span>`;
+    }
+
+    function exportFinanceCSV() {
+      const headers = ['รหัส', 'วันที่', 'ประเภท', 'หมวดหมู่', 'รายละเอียด', 'แหล่งเงิน', 'จำนวนเงิน', 'ใบเสร็จ', 'เลขอ้างอิง', 'สถานะ'];
+      const rows = (state.db.finance || []).map(tx => [
+        tx.txId, tx.date, tx.txType, tx.category, `"${String(tx.description || '').replace(/"/g, '""')}"`,
+        tx.fundSource, tx.txType === 'รายรับ' ? tx.amount : -tx.amount, tx.receiptNo || '', tx.refId || '', tx.isVoid ? 'VOID' : 'ACTIVE'
+      ]);
+      const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `CTP_Finance_Reconcile_${getTodayStr()}.csv`;
+      link.click();
+      showToast('ส่งออกไฟล์บัญชี CSV เรียบร้อย', 'success');
+    }
+
+    /* Date & Format Utilities */
+    function getTodayStr() {
+      const d = new Date();
+      return d.toISOString().split('T')[0];
+    }
+    function getDateTimeStr() {
+      const d = new Date();
+      return `${d.toISOString().split('T')[0]} ${d.toTimeString().slice(0, 5)}`;
+    }
+    function getThaiYear2Digit() {
+      return String(new Date().getFullYear() + 543).slice(-2);
+    }
+    function addDaysStr(dateStr, days) {
+      const d = new Date(dateStr);
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+    function addDurationStr(dateStr, val, unit) {
+      const d = new Date(dateStr);
+      if (unit === 'วัน') d.setDate(d.getDate() + val);
+      else if (unit === 'เดือน') d.setMonth(d.getMonth() + val);
+      else if (unit === 'ปี') d.setFullYear(d.getFullYear() + val);
+      return d.toISOString().split('T')[0];
+    }
+    function daysUntil(dateStr) {
+      if (!dateStr) return null;
+      const target = new Date(dateStr);
+      if (isNaN(target.getTime())) return null;
+      const today = new Date(getTodayStr());
+      return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+    }
+    function expiryLabel(days) {
+      if (days === null) return 'ไม่ระบุ';
+      if (days < 0) return `เกินกำหนด ${Math.abs(days)} วัน`;
+      if (days === 0) return 'หมดอายุวันนี้';
+      return `เหลือ ${days} วัน`;
+    }
+    function expiryBg(days) {
+      if (days === null) return 'bg-slate-50 border-slate-200 text-slate-600';
+      if (days <= 15) return 'bg-rose-50 border-rose-200 text-rose-800';
+      if (days <= 30) return 'bg-amber-50 border-amber-200 text-amber-800';
+      return 'bg-emerald-50 border-emerald-200 text-emerald-800';
+    }
+    function formatMoney(n) {
+      return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function formatNum(n) {
+      return Number(n || 0).toLocaleString('th-TH');
+    }
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center justify-between gap-2 animate-fade ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${esc(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+  </script>
+</body>
+</html>
