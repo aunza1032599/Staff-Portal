@@ -209,10 +209,10 @@
 
   <script>
     /* ============================================================================
-     * CONFIGURATION & STATE (ใช้คีย์ LocalStorage ร่วมกับ index.html)
+     * CONFIGURATION & STATE (ใช้คีย์ LocalStorage ร่วมกับ index.html และ code.gs)
      * ============================================================================ */
-    const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwS6OePN4EpTRMC1xOsckZgMYXQ1-PnNBeZ2cdTonM1Tqt7kw5H16gK4yuNwZFyYGTz/exec"; // เชื่อมต่อ Web App URL ของ code.gs อัตโนมัติ
-    const LOCAL_ADMIN_CODE = "CTP123456"; // ใช้ตรวจสอบใน Demo Mode (เมื่อต่อ Sheet จริง code.gs จะตรวจซ้ำบนเซิร์ฟเวอร์)
+    const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwS6OePN4EpTRMC1xOsckZgMYXQ1-PnNBeZ2cdTonM1Tqt7kw5H16gK4yuNwZFyYGTz/exec";
+    const LOCAL_ADMIN_CODE = "CTP123456"; // ใช้ตรวจใน Demo Mode (เมื่อต่อ Sheet จริง code.gs จะตรวจซ้ำบนเซิร์ฟเวอร์)
     const STORAGE_URL_KEY = "CTP_GAS_API_URL";
     const STORAGE_DEMO_KEY = "CTP_DEMO_DB_V1";
     const SHEET_DIRECT_URL = "https://docs.google.com/spreadsheets/d/1KX5ai5ZaBFwPZ3_J6_kR_sDFNshJ_OAZkPjEUewuIis/edit";
@@ -230,6 +230,10 @@
       inspectorSearch: '',
       auditModule: 'ALL',
       auditSearch: '',
+      reconcilePeriodType: 'ALL', // 'ALL' | 'DAILY' | 'MONTHLY' | 'YEARLY'
+      reconcileDate: getTodayStr(),
+      reconcileMonth: getTodayStr().slice(0, 7),
+      reconcileYear: getTodayStr().slice(0, 4),
       db: {
         categories: [],
         assets: [],
@@ -241,39 +245,22 @@
       }
     };
 
+    const PAGE_META = {
+      requests:   { title: 'อนุมัติคำขอยกเลิกข้อมูล (Delete Requests)', subtitle: 'ตรวจสอบเหตุผลจากเจ้าหน้าที่ และกดอนุมัติยกเลิก (Void) หรือปฏิเสธโดยไม่ลบประวัติเดิม' },
+      inspector:  { title: 'ตรวจสอบ / สั่ง Void / กู้คืนข้อมูล (Data Inspector)', subtitle: 'เรียกดูข้อมูลทุกตารางทั้งรายการปกติและที่ถูก Void เพื่อสั่งยกเลิกหรือกู้คืนโดยตรง' },
+      categories: { title: 'จัดการหมวดหมู่ครุภัณฑ์ (Master Categories)', subtitle: 'เพิ่ม แก้ไขชื่อ หรือเปิด-ปิดการใช้งานหมวดหมู่ครุภัณฑ์ทั้งหมดในโครงการ' },
+      reconcile:  { title: 'กระทบยอดบัญชี & ตรวจสอบงานค้างเอกสาร', subtitle: 'แยกดูยอดกระทบยอด รายวัน / รายเดือน / รายปี เทียบรายการ Active กับ Void และตามหนังสือย้อนหลัง' },
+      audit:      { title: 'ประวัติถาวรทั้งหมด (Immutable Audit Trail)', subtitle: 'บันทึกทุกการสร้าง แก้ไข และอนุมัติยกเลิก พร้อมชื่อผู้ดำเนินการและวันเวลา' },
+      system:     { title: 'ตั้งค่าการเชื่อมต่อ Google Sheet & ระบบ', subtitle: 'กำหนด Web App URL สั่งสร้างชีท/หัวข้ออัตโนมัติ และจัดการข้อมูลโหมดทดสอบ' }
+    };
+
     /* ============================================================================
-     * INITIALIZATION & LOGIN
+     * INITIALIZATION & LOGIN FLOW
      * ============================================================================ */
-    document.addEventListener('DOMContentLoaded', () => {
-      updateConnectionUI();
+    window.addEventListener('DOMContentLoaded', () => {
+      updateConnectionBanners();
       lucide.createIcons();
     });
-
-    function updateConnectionUI() {
-      state.isDemo = !state.apiUrl || !state.apiUrl.startsWith('http');
-      const loginBanner = document.getElementById('loginConnBanner');
-      const headerBadge = document.getElementById('headerConnBadge');
-
-      if (state.isDemo) {
-        if (loginBanner) {
-          loginBanner.className = 'px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2 border bg-amber-50 border-amber-200 text-amber-800';
-          loginBanner.innerHTML = `<span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-500"></span> <b>Demo Mode</b> (แชร์ข้อมูลจำลองกับ index.html)</span>`;
-        }
-        if (headerBadge) {
-          headerBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100';
-          headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Demo Mode`;
-        }
-      } else {
-        if (loginBanner) {
-          loginBanner.className = 'px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2 border bg-emerald-50 border-emerald-200 text-emerald-800';
-          loginBanner.innerHTML = `<span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <b>เชื่อมต่อ Google Sheet แล้ว</b></span>`;
-        }
-        if (headerBadge) {
-          headerBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
-          headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> เชื่อมต่อ Google Sheet`;
-        }
-      }
-    }
 
     function togglePassVisibility() {
       const inp = document.getElementById('loginPasscode');
@@ -288,41 +275,66 @@
       lucide.createIcons();
     }
 
+    function updateConnectionBanners() {
+      const hasUrl = Boolean(state.apiUrl && state.apiUrl.startsWith('http'));
+      const loginBanner = document.getElementById('loginConnBanner');
+      const headerBadge = document.getElementById('headerConnBadge');
+
+      if (loginBanner) {
+        if (hasUrl) {
+          loginBanner.className = 'px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2 border bg-emerald-50 border-emerald-200 text-emerald-800';
+          loginBanner.innerHTML = `<span class="flex items-center gap-2 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> เชื่อมต่อ Google Sheet API พร้อมใช้งาน</span>`;
+        } else {
+          loginBanner.className = 'px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between gap-2 border bg-blue-50 border-blue-200 text-blue-800';
+          loginBanner.innerHTML = `<span class="flex items-center gap-2 font-medium"><span class="w-2 h-2 rounded-full bg-blue-500"></span> Demo Mode (จำลองในเบราว์เซอร์)</span>`;
+        }
+      }
+
+      if (headerBadge) {
+        if (hasUrl && !state.isDemo) {
+          headerBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-700';
+          headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> เชื่อมต่อ Google Sheet แล้ว`;
+        } else if (hasUrl) {
+          headerBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-amber-50 border-amber-200 text-amber-700';
+          headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> โหมดสำรอง (เช็กสิทธิ์ Deploy)`;
+        } else {
+          headerBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border bg-blue-50 border-blue-200 text-blue-700';
+          headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500"></span> Demo Mode`;
+        }
+      }
+    }
+
     async function handleAdminLogin(e) {
       e.preventDefault();
-      const passcode = document.getElementById('loginPasscode').value.trim();
-      const adminName = document.getElementById('loginAdminName').value.trim() || 'Admin';
       const errEl = document.getElementById('loginErrorMsg');
       const btn = document.getElementById('btnAdminLogin');
+      const adminName = document.getElementById('loginAdminName').value.trim() || 'ผู้ดูแลระบบ (Admin)';
+      const code = document.getElementById('loginPasscode').value.trim();
 
       errEl.classList.add('hidden');
       btn.disabled = true;
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> กำลังตรวจสอบรหัสแอดมิน...`;
-      lucide.createIcons();
+      btn.innerHTML = 'กำลังตรวจสอบสิทธิ์แอดมิน...';
 
       try {
-        if (state.isDemo) {
-          if (passcode !== LOCAL_ADMIN_CODE) {
-            throw new Error('รหัสผ่านแอดมินไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง');
-          }
-        } else {
-          // ตรวจสอบรหัสผ่านกับ Google Apps Script (code.gs)
-          await callAdminApi('verifyAdmin', {}, passcode, adminName);
-        }
+        state.adminName = adminName;
+        state.adminCode = code;
+
+        // ตรวจสอบรหัสผ่านกับ Google Apps Script (หรือ Local ในโหมด Demo)
+        await callAdminApi('verifyAdmin', {});
 
         state.authenticated = true;
-        state.adminCode = passcode;
-        state.adminName = adminName;
-
-        document.getElementById('sidebarAdminName').textContent = adminName;
+        document.getElementById('sidebarAdminName').textContent = state.adminName;
         document.getElementById('loginScreen').classList.add('hidden');
         document.getElementById('adminApp').classList.remove('hidden');
 
-        showToast('เข้าสู่ระบบผู้ดูแลระบบสำเร็จ', 'success');
-        await loadAllData();
+        await loadAllData(false);
+        showToast('ยืนยันสิทธิ์แอดมินสำเร็จ ยินดีต้อนรับ ' + state.adminName, 'success');
       } catch (err) {
-        errEl.textContent = err.message || 'ไม่สามารถยืนยันสิทธิ์ได้';
+        state.authenticated = false;
+        state.adminCode = '';
+        errEl.textContent = err.message || 'รหัสแอดมินไม่ถูกต้อง';
         errEl.classList.remove('hidden');
+      } finally {
         btn.disabled = false;
         btn.innerHTML = `<i data-lucide="unlock" class="w-4 h-4"></i> ยืนยันสิทธิ์เข้าสู่ระบบแอดมิน`;
         lucide.createIcons();
@@ -335,236 +347,209 @@
       document.getElementById('loginPasscode').value = '';
       document.getElementById('adminApp').classList.add('hidden');
       document.getElementById('loginScreen').classList.remove('hidden');
-      showToast('ออกจากระบบแอดมินแล้ว', 'info');
-    }
-
-    /* ============================================================================
-     * DATA LAYER & DEMO SIMULATOR
-     * ============================================================================ */
-    async function loadAllData(showRefreshToast = false) {
-      const icon = document.getElementById('refreshIcon');
-      if (icon) icon.classList.add('animate-spin');
-
-      try {
-        if (state.isDemo) {
-          const saved = localStorage.getItem(STORAGE_DEMO_KEY);
-          if (saved) {
-            state.db = JSON.parse(saved);
-          } else {
-            state.db = getFallbackDemoData();
-            saveDemoDB();
-          }
-        } else {
-          const res = await callAdminApi('getAllData', {});
-          if (res && res.data) state.db = res.data;
-        }
-        if (showRefreshToast) showToast('อัปเดตข้อมูลล่าสุดเรียบร้อยแล้ว', 'success');
-      } catch (err) {
-        showToast('โหลดข้อมูลไม่สำเร็จ: ' + err.message, 'error');
-      } finally {
-        if (icon) icon.classList.remove('animate-spin');
-        updateBadges();
-        renderCurrentView();
-      }
-    }
-
-    function saveDemoDB() {
-      localStorage.setItem(STORAGE_DEMO_KEY, JSON.stringify(state.db));
-    }
-
-    async function callAdminApi(action, payload, overrideCode = null, overrideActor = null) {
-      const code = overrideCode !== null ? overrideCode : state.adminCode;
-      const actor = overrideActor !== null ? overrideActor : state.adminName;
-
-      if (state.isDemo) {
-        return handleDemoAdminAction(action, payload, code, actor);
-      }
-
-      const response = await fetch(state.apiUrl, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, actor, adminCode: code, payload })
-      });
-      const text = await response.text();
-      let json;
-      try {
-        json = JSON.parse(text);
-      } catch (e) {
-        throw new Error('การตอบกลับจาก Apps Script ไม่ถูกต้อง กรุณาตรวจสอบสิทธิ์ Deploy (Anyone)');
-      }
-      if (!json.success) {
-        throw new Error(json.error || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
-      }
-      return json;
-    }
-
-    function handleDemoAdminAction(action, payload, code, actor) {
-      const now = getDateTimeStr();
-      const requireCode = () => {
-        if (code !== LOCAL_ADMIN_CODE) throw new Error('รหัสแอดมินไม่ถูกต้อง');
-      };
-      const addAudit = (module, refId, act, details) => {
-        state.db.auditLogs.unshift({
-          logId: `LOG-${String((state.db.auditLogs || []).length + 1).padStart(4, '0')}`,
-          timestamp: now, module, refId, action: act, actor, details
-        });
-      };
-
-      const toggleTargetVoid = (targetSheet, targetId, isVoidFlag) => {
-        const map = {
-          Assets: { list: state.db.assets, pk: 'assetCode' },
-          Maintenance: { list: state.db.maintenance, pk: 'maintId' },
-          Contracts: { list: state.db.contracts, pk: 'contractId' },
-          Finance: { list: state.db.finance, pk: 'txId' }
-        };
-        const target = map[targetSheet];
-        if (!target) throw new Error('ไม่พบตารางเป้าหมาย: ' + targetSheet);
-        const rec = target.list.find(x => String(x[target.pk]) === String(targetId));
-        if (!rec) throw new Error(`ไม่พบข้อมูล ${targetId} ในตาราง ${targetSheet}`);
-        rec.isVoid = !!isVoidFlag;
-        if (rec.updatedAt !== undefined) rec.updatedAt = now;
-      };
-
-      if (action === 'processDeleteRequest') {
-        requireCode();
-        const req = state.db.deleteRequests.find(r => r.reqId === payload.reqId);
-        if (!req) throw new Error('ไม่พบคำขอยกเลิกนี้');
-        const approve = payload.decision === 'approve';
-        if (approve) {
-          toggleTargetVoid(req.targetSheet, req.targetId, true);
-        }
-        req.status = approve ? 'อนุมัติแล้ว' : 'ไม่อนุมัติ';
-        req.adminNote = payload.adminNote || (approve ? 'อนุมัติยกเลิก (Void) โดยแอดมิน' : 'ไม่อนุมัติโดยแอดมิน');
-        req.processedAt = now;
-        addAudit('AdminApproval', req.reqId,
-          approve ? 'แอดมินอนุมัติยกเลิกข้อมูล (Void)' : 'แอดมินปฏิเสธคำขอยกเลิก',
-          `[${req.targetSheet}] ${req.targetId} | หมายเหตุ: ${req.adminNote}`);
-      }
-      else if (action === 'toggleVoidRecord') {
-        requireCode();
-        toggleTargetVoid(payload.targetSheet, payload.targetId, payload.isVoid);
-        addAudit(payload.targetSheet, payload.targetId,
-          payload.isVoid ? 'แอดมินสั่งยกเลิกข้อมูลโดยตรง (Void)' : 'แอดมินกู้คืนสถานะข้อมูล (Restore)',
-          `เหตุผล: ${payload.reason || 'ดำเนินการโดยผู้ดูแลระบบ'}`);
-      }
-      else if (action === 'addCategory') {
-        const cCode = payload.code.trim().toUpperCase();
-        if (state.db.categories.some(c => c.code === cCode)) throw new Error(`รหัสหมวด ${cCode} มีอยู่แล้ว`);
-        state.db.categories.push({
-          id: `CAT-${String(state.db.categories.length + 1).padStart(2, '0')}`,
-          code: cCode, name: payload.name.trim(), description: payload.description || '',
-          status: 'Active', createdAt: getTodayStr()
-        });
-        addAudit('Categories', cCode, 'แอดมินเพิ่มหมวดหมู่ใหม่', `${cCode} - ${payload.name}`);
-      }
-      else if (action === 'updateCategory') {
-        requireCode();
-        const cat = state.db.categories.find(c => c.code === payload.code);
-        if (!cat) throw new Error('ไม่พบหมวดหมู่');
-        if (payload.name !== undefined) cat.name = payload.name.trim();
-        if (payload.description !== undefined) cat.description = payload.description.trim();
-        if (payload.status !== undefined) cat.status = payload.status;
-        addAudit('Categories', cat.code, 'แอดมินปรับปรุงหมวดหมู่', `สถานะ: ${cat.status} | ชื่อ: ${cat.name}`);
-      }
-
-      saveDemoDB();
-      return { success: true, data: state.db };
-    }
-
-    function getFallbackDemoData() {
-      const today = getTodayStr();
-      const thYear = String(new Date().getFullYear() + 543).slice(-2);
-      return {
-        categories: [
-          { id: 'CAT-01', code: 'VEH', name: 'รถยนต์ของคอนโด', description: 'รถรับ-ส่งลูกบ้าน ประกัน พ.ร.บ. ค่าตอบแทนคนขับ', status: 'Active', createdAt: today },
-          { id: 'CAT-02', code: 'SEC', name: 'อุปกรณ์รักษาความปลอดภัย', description: 'ไม้กั้น ประตูหนีไฟ ประตูหน้าโครงการ ประตูลานจอดรถ', status: 'Active', createdAt: today },
-          { id: 'CAT-03', code: 'FIR', name: 'อุปกรณ์ดับเพลิง', description: 'ถังดับเพลิง ตู้สายฉีดน้ำ ปั๊มดับเพลิง', status: 'Active', createdAt: today },
-          { id: 'CAT-04', code: 'COM', name: 'อุปกรณ์ส่วนกลางคอนโด', description: 'ฟิตเนส สระว่ายน้ำ แอร์ส่วนกลาง', status: 'Active', createdAt: today },
-          { id: 'CAT-05', code: 'UTL', name: 'สาธารณูปโภค', description: 'ปั๊มน้ำประปา ตู้ MDB ไฟฟ้า เครื่องปั่นไฟ', status: 'Active', createdAt: today }
-        ],
-        assets: [
-          { assetCode: `CTP-VEH-01-${thYear}-0001`, categoryCode: 'VEH', name: 'รถตู้รับ-ส่งลูกบ้าน Toyota Commuter', location: 'ลานจอดชั้น 1', qty: 1, cost: 1350000, status: 'ปกติ/พร้อมใช้งาน', isVoid: false, createdAt: today },
-          { assetCode: `CTP-SEC-BG-${thYear}-0001`, categoryCode: 'SEC', name: 'ไม้กั้นรถยนต์อัตโนมัติ (ทางเข้าหลัก)', location: 'ป้อม รปภ. หน้าโครงการ', qty: 2, cost: 85000, status: 'อยู่ระหว่างซ่อมบำรุง', isVoid: false, createdAt: today }
-        ],
-        maintenance: [
-          {
-            maintId: `MT-${thYear}-0001`, date: today, sourceType: 'ร้องเรียน', complaintNo: 'CMP-69-0142',
-            assetCode: `CTP-SEC-BG-${thYear}-0001`, assetName: 'ไม้กั้นรถยนต์อัตโนมัติ (ทางเข้าหลัก)', categoryCode: 'SEC',
-            isUrgent: true, retroLetterStatus: 'รอทำหนังสือย้อนหลัง', description: 'มอเตอร์ไม้กั้นค้าง ซ่อมฉุกเฉินเปลี่ยนคาปาซิเตอร์',
-            cost: 4800, fundSource: 'เงินสดย่อย', status: 'กำลังซ่อม', isVoid: false, createdAt: today
-          }
-        ],
-        contracts: [],
-        finance: [
-          { txId: `FN-${thYear}-0001`, date: today, txType: 'รายรับ', category: 'ค่าส่วนกลาง', description: 'รับโอนค่าส่วนกลางประจำเดือน', amount: 420000, fundSource: 'เงินค่าส่วนกลาง', receiptNo: 'RV-69001', isVoid: false, createdAt: today },
-          { txId: `FN-${thYear}-0002`, date: today, txType: 'รายจ่าย', category: 'ซ่อมบำรุงทั่วไป', description: 'ทดสอบลงรายการซ้ำ (รอแอดมินอนุมัติยกเลิก)', amount: 2500, fundSource: 'เงินสดย่อย', receiptNo: 'PV-69099', isVoid: false, createdAt: today }
-        ],
-        deleteRequests: [
-          {
-            reqId: `DEL-${thYear}-0001`, targetSheet: 'Finance', targetId: `FN-${thYear}-0002`,
-            summary: 'ทดสอบลงรายการซ้ำ (2,500.00 บ.)', reason: 'เจ้าหน้าที่ลงยอดเงินสดย่อยซ้ำ 2 ครั้ง ขอยกเลิก 1 รายการ',
-            requestedBy: 'เจ้าหน้าที่นิติบุคคล', requestedAt: getDateTimeStr(), status: 'รออนุมัติ', adminNote: '', processedAt: ''
-          }
-        ],
-        auditLogs: [
-          { logId: 'LOG-0001', timestamp: getDateTimeStr(), module: 'DeleteRequest', refId: `DEL-${thYear}-0001`, action: 'ส่งคำขอยกเลิกข้อมูลถึงแอดมิน', actor: 'เจ้าหน้าที่นิติบุคคล', details: `[Finance] FN-${thYear}-0002 ลงยอดซ้ำ` }
-        ]
-      };
-    }
-
-    /* ============================================================================
-     * NAVIGATION & RENDERING
-     * ============================================================================ */
-    const TAB_META = {
-      requests:   { title: 'อนุมัติคำขอยกเลิกข้อมูล (Delete Requests)', sub: 'ตรวจสอบเหตุผลก่อนอนุมัติยกเลิก (Void) เพื่อป้องกันความผิดพลาดในการกระทบยอดบัญชี' },
-      inspector:  { title: 'ตรวจสอบและจัดการข้อมูลทั้งหมด (Void / Restore)', sub: 'แอดมินสามารถสั่งยกเลิก (Void) หรือกู้คืน (Restore) ข้อมูลโดยตรง โดยยังคงประวัติเดิมไว้ครบถ้วน' },
-      categories: { title: 'จัดการหมวดหมู่ครุภัณฑ์ (Master Categories)', sub: 'เพิ่ม แก้ไข หรือเปิด-ปิดการใช้งานหมวดหมู่ทรัพย์สินของโครงการ' },
-      reconcile:  { title: 'ตรวจสอบกระทบยอดบัญชี & เอกสารค้างส่ง', sub: 'เทียบยอด Active กับยอดที่ถูก Void แยกตามแหล่งเงิน พร้อมติดตามงานซ่อมด่วนที่ยังไม่ส่งหนังสือย้อนหลัง' },
-      audit:      { title: 'ประวัติการทำงานถาวรทั้งหมด (Immutable Audit Trail)', sub: 'ตรวจสอบทุกความเคลื่อนไหวของเจ้าหน้าที่และผู้ดูแลระบบแบบย้อนหลังได้ 100%' },
-      system:     { title: 'ตั้งค่าการเชื่อมต่อ Google Sheet & สร้างตารางอัตโนมัติ', sub: 'จัดการ Web App URL และสั่งสร้างชีทพร้อมหัวข้อภาษาไทยทั้ง 7 ตารางอัตโนมัติ' }
-    };
-
-    function switchTab(tab) {
-      state.activeTab = tab;
-      toggleSidebar(false);
-      const meta = TAB_META[tab] || TAB_META.requests;
-      document.getElementById('pageTitle').textContent = meta.title;
-      document.getElementById('pageSubtitle').textContent = meta.sub;
-      renderCurrentView();
+      updateConnectionBanners();
+      lucide.createIcons();
+      showToast('ออกจากระบบแอดมินเรียบร้อยแล้ว', 'info');
     }
 
     function toggleSidebar(open) {
       const sb = document.getElementById('sidebar');
       const ov = document.getElementById('mobileOverlay');
-      sb.classList.toggle('-translate-x-full', !open);
-      ov.classList.toggle('hidden', !open);
+      if (open) { sb.classList.remove('-translate-x-full'); ov.classList.remove('hidden'); }
+      else { sb.classList.add('-translate-x-full'); ov.classList.add('hidden'); }
     }
 
-    function updateBadges() {
-      const pending = (state.db.deleteRequests || []).filter(r => r.status === 'รออนุมัติ').length;
-      const badge = document.getElementById('badgePendingDel');
-      if (pending > 0) {
-        badge.textContent = pending;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
+    function switchTab(tab) {
+      state.activeTab = tab;
+      toggleSidebar(false);
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) btn.classList.add('admin-nav-active');
+        else btn.classList.remove('admin-nav-active');
+      });
+      const meta = PAGE_META[tab] || PAGE_META.requests;
+      document.getElementById('pageTitle').textContent = meta.title;
+      document.getElementById('pageSubtitle').textContent = meta.subtitle;
+      renderCurrentView();
+    }
+
+    /* ============================================================================
+     * API COMMUNICATION (เชื่อมต่อ code.gs + Fallback Demo Mode)
+     * ============================================================================ */
+    async function callAdminApi(action, payload = {}) {
+      if (state.apiUrl && state.apiUrl.startsWith('http')) {
+        try {
+          const res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action,
+              actor: state.adminName,
+              adminCode: state.adminCode,
+              payload
+            })
+          });
+          const text = await res.text();
+          let json;
+          try { json = JSON.parse(text); } catch (e) { throw new Error('Apps Script ไม่ตอบกลับเป็น JSON (ตรวจสอบการ Deploy เป็น Anyone)'); }
+          if (!json.success) throw new Error(json.error || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
+          state.isDemo = false;
+          updateConnectionBanners();
+          return json;
+        } catch (err) {
+          console.error('Admin GAS API Error:', err);
+          // หากเป็นข้อผิดพลาดรหัสผ่านผิด ให้แจ้งทันทีไม่สลับเป็น Demo
+          if (String(err.message).includes('รหัสแอดมิน')) throw err;
+          if (action === 'verifyAdmin' || action === 'getAllData') {
+            state.isDemo = true;
+            updateConnectionBanners();
+            showToast('เชื่อมต่อ Google Sheet ไม่สำเร็จ สลับใช้ข้อมูลจำลองชั่วคราว', 'warning');
+            return handleDemoAdminAction(action, payload);
+          }
+          throw err;
+        }
+      }
+      state.isDemo = true;
+      updateConnectionBanners();
+      return handleDemoAdminAction(action, payload);
+    }
+
+    async function loadAllData(showSuccess = false) {
+      const icon = document.getElementById('refreshIcon');
+      if (icon) icon.classList.add('animate-spin');
+      try {
+        const res = await callAdminApi('getAllData', {});
+        if (res && res.data) {
+          state.db = {
+            categories: res.data.categories || [],
+            assets: res.data.assets || [],
+            maintenance: res.data.maintenance || [],
+            contracts: res.data.contracts || [],
+            finance: res.data.finance || [],
+            deleteRequests: res.data.deleteRequests || [],
+            auditLogs: res.data.auditLogs || []
+          };
+        }
+        updateAdminBadges();
+        switchTab(state.activeTab);
+        if (showSuccess) showToast('ซิงค์ข้อมูลล่าสุดเรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        showToast('โหลดข้อมูลไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
       }
     }
 
-    function renderCurrentView() {
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.toggle('admin-nav-active', btn.dataset.tab === state.activeTab);
-      });
+    function updateAdminBadges() {
+      const pending = (state.db.deleteRequests || []).filter(r => r.status === 'รออนุมัติ').length;
+      const badge = document.getElementById('badgePendingDel');
+      if (pending > 0) { badge.textContent = pending; badge.classList.remove('hidden'); }
+      else badge.classList.add('hidden');
+    }
 
-      const el = document.getElementById('mainContent');
+    /* ============================================================================
+     * DEMO MODE ENGINE (ใช้ข้อมูลชุดเดียวกับ index.html ผ่าน LocalStorage)
+     * ============================================================================ */
+    function getDemoDB() {
+      const raw = localStorage.getItem(STORAGE_DEMO_KEY);
+      if (raw) {
+        try { return JSON.parse(raw); } catch (e) {}
+      }
+      const today = getTodayStr();
+      const seed = {
+        categories: [
+          { id: 'CAT-01', code: 'VEH', name: 'รถยนต์ของคอนโด', description: 'รถรับ-ส่งลูกบ้าน รถกอล์ฟ ประกัน พ.ร.บ. ค่าตอบแทนคนขับ', status: 'Active', createdAt: today },
+          { id: 'CAT-02', code: 'SEC', name: 'อุปกรณ์รักษาความปลอดภัย', description: 'ไม้กั้น ประตูหนีไฟ ประตูหน้าโครงการ ประตูลานจอดรถ CCTV', status: 'Active', createdAt: today },
+          { id: 'CAT-03', code: 'FIR', name: 'อุปกรณ์ดับเพลิง', description: 'ถังดับเพลิง ตู้สายฉีดน้ำ ปั๊มดับเพลิง Fire Alarm', status: 'Active', createdAt: today },
+          { id: 'CAT-04', code: 'COM', name: 'อุปกรณ์ส่วนกลางคอนโด', description: 'ฟิตเนส สระว่ายน้ำ แอร์ส่วนกลาง เฟอร์นิเจอร์ Lobby', status: 'Active', createdAt: today },
+          { id: 'CAT-05', code: 'UTL', name: 'สาธารณูปโภค', description: 'ปั๊มน้ำประปา ตู้ MDB ไฟฟ้า เครื่องปั่นไฟ บำบัดน้ำเสีย', status: 'Active', createdAt: today },
+          { id: 'CAT-06', code: 'ELV', name: 'ระบบลิฟต์และขนส่ง', description: 'ลิฟต์โดยสาร ลิฟต์ขนของ สัญญา MA', status: 'Active', createdAt: today },
+          { id: 'CAT-07', code: 'OFC', name: 'สำนักงานนิติฯ และไอที', description: 'คอมพิวเตอร์ ปริ้นเตอร์ เครือข่าย วิทยุสื่อสาร', status: 'Active', createdAt: today }
+        ],
+        assets: [],
+        maintenance: [],
+        contracts: [],
+        finance: [],
+        deleteRequests: [],
+        auditLogs: [
+          { logId: 'LOG-0001', timestamp: getNowStr(), module: 'System', refId: 'INIT', action: 'เริ่มต้นฐานข้อมูลโหมดทดสอบ', actor: 'System', details: 'พร้อมใช้งาน Admin Console (Demo Mode)' }
+        ]
+      };
+      localStorage.setItem(STORAGE_DEMO_KEY, JSON.stringify(seed));
+      return seed;
+    }
+
+    function handleDemoAdminAction(action, p) {
+      if (action === 'verifyAdmin') {
+        if (state.adminCode !== LOCAL_ADMIN_CODE) throw new Error('รหัสแอดมินไม่ถูกต้อง (ตรวจสอบรหัสอีกครั้ง)');
+        return { success: true, data: { verified: true } };
+      }
+
+      const db = getDemoDB();
+      const now = getNowStr();
+      const addLog = (mod, refId, act, details) => {
+        const logId = 'LOG-' + String(db.auditLogs.length + 1).padStart(4, '0');
+        db.auditLogs.unshift({ logId, timestamp: now, module: mod, refId, action: act, actor: state.adminName, details });
+      };
+
+      const setVoid = (sheet, id, flag) => {
+        const map = { Assets: ['assets', 'assetCode'], Maintenance: ['maintenance', 'maintId'], Contracts: ['contracts', 'contractId'], Finance: ['finance', 'txId'] };
+        const info = map[sheet];
+        if (!info) throw new Error('ไม่รองรับตาราง ' + sheet);
+        const rec = (db[info[0]] || []).find(x => String(x[info[1]]) === String(id));
+        if (!rec) throw new Error('ไม่พบข้อมูล ' + id);
+        rec.isVoid = Boolean(flag);
+        if (rec.updatedAt !== undefined) rec.updatedAt = now;
+      };
+
+      if (action === 'getAllData' || action === 'initDatabase') {
+        return { success: true, data: db };
+      }
+
+      // ตรวจรหัสแอดมินซ้ำทุกคำสั่งแก้ไข
+      if (state.adminCode !== LOCAL_ADMIN_CODE) throw new Error('รหัสแอดมินไม่ถูกต้อง');
+
+      if (action === 'processDeleteRequest') {
+        const req = (db.deleteRequests || []).find(r => r.reqId === p.reqId);
+        if (!req) throw new Error('ไม่พบคำขอ ' + p.reqId);
+        const approve = p.decision === 'approve';
+        if (approve) setVoid(req.targetSheet, req.targetId, true);
+        req.status = approve ? 'อนุมัติแล้ว' : 'ไม่อนุมัติ';
+        req.adminNote = p.adminNote || (approve ? 'อนุมัติยกเลิก (Void) โดยแอดมิน' : 'ปฏิเสธคำขอโดยแอดมิน');
+        req.processedAt = now;
+        addLog('AdminApproval', req.reqId, approve ? 'แอดมินอนุมัติยกเลิกข้อมูล (Void)' : 'แอดมินปฏิเสธคำขอยกเลิก', `[${req.targetSheet}] ${req.targetId} | ${req.adminNote}`);
+      } else if (action === 'toggleVoidRecord') {
+        setVoid(p.targetSheet, p.targetId, p.isVoid);
+        addLog(p.targetSheet, p.targetId, p.isVoid ? 'แอดมินสั่งยกเลิกข้อมูลโดยตรง (Void)' : 'แอดมินกู้คืนสถานะข้อมูล (Restore)', p.reason || 'ดำเนินการโดยแอดมิน');
+      } else if (action === 'addCategory') {
+        const code = String(p.code || '').trim().toUpperCase();
+        if (db.categories.some(c => c.code === code)) throw new Error('รหัสหมวดหมู่ซ้ำ: ' + code);
+        db.categories.push({ id: 'CAT-' + String(db.categories.length + 1).padStart(2, '0'), code, name: p.name, description: p.description || '', status: 'Active', createdAt: getTodayStr() });
+        addLog('Categories', code, 'แอดมินเพิ่มหมวดหมู่ใหม่', `${code} - ${p.name}`);
+      } else if (action === 'updateCategory') {
+        const c = db.categories.find(x => x.code === p.code);
+        if (!c) throw new Error('ไม่พบหมวดหมู่ ' + p.code);
+        if (p.name !== undefined) c.name = p.name;
+        if (p.description !== undefined) c.description = p.description;
+        if (p.status !== undefined) c.status = p.status;
+        addLog('Categories', c.code, 'แอดมินปรับปรุงหมวดหมู่', `สถานะ: ${c.status} | ชื่อ: ${c.name}`);
+      }
+
+      localStorage.setItem(STORAGE_DEMO_KEY, JSON.stringify(db));
+      return { success: true, data: db };
+    }
+
+    /* ============================================================================
+     * RENDER ROUTER
+     * ============================================================================ */
+    function renderCurrentView() {
+      const container = document.getElementById('mainContent');
       switch (state.activeTab) {
-        case 'requests':   el.innerHTML = renderDeleteRequestsView(); break;
-        case 'inspector':  el.innerHTML = renderInspectorView(); break;
-        case 'categories': el.innerHTML = renderCategoriesView(); break;
-        case 'reconcile':  el.innerHTML = renderReconcileView(); break;
-        case 'audit':      el.innerHTML = renderAuditView(); break;
-        case 'system':     el.innerHTML = renderSystemView(); break;
+        case 'requests':   container.innerHTML = renderRequestsView(); break;
+        case 'inspector':  container.innerHTML = renderInspectorView(); break;
+        case 'categories': container.innerHTML = renderCategoriesView(); break;
+        case 'reconcile':  container.innerHTML = renderReconcileView(); break;
+        case 'audit':      container.innerHTML = renderAuditView(); break;
+        case 'system':     container.innerHTML = renderSystemView(); break;
       }
       lucide.createIcons();
     }
@@ -572,71 +557,67 @@
     /* ============================================================================
      * TAB 1: DELETE REQUESTS APPROVAL QUEUE
      * ============================================================================ */
-    function renderDeleteRequestsView() {
+    function renderRequestsView() {
       const all = state.db.deleteRequests || [];
       const pending = all.filter(r => r.status === 'รออนุมัติ');
-      const history = all.filter(r => r.status !== 'รออนุมัติ');
+      const processed = all.filter(r => r.status !== 'รออนุมัติ');
 
       return `
-        <!-- KPI Summary -->
+        <!-- Summary Strip -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade">
-          <div class="bg-white rounded-2xl p-5 border border-rose-200 shadow-sm">
-            <div class="text-xs text-slate-500">คำขอยกเลิกที่รออนุมัติ</div>
-            <div class="text-3xl font-bold text-rose-600 mt-1">${pending.length}</div>
-            <div class="text-[11px] text-slate-400 mt-1">ต้องตรวจสอบและยืนยันโดยแอดมิน</div>
+          <div class="bg-white rounded-2xl p-5 border ${pending.length > 0 ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} shadow-sm">
+            <div class="text-xs text-slate-500">คำขอยกเลิกรอแอดมินอนุมัติ</div>
+            <div class="text-2xl font-bold ${pending.length > 0 ? 'text-rose-600' : 'text-slate-900'} mt-1">${pending.length} <span class="text-xs font-normal text-slate-500">รายการ</span></div>
           </div>
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <div class="text-xs text-slate-500">อนุมัติยกเลิก (Void) แล้ว</div>
-            <div class="text-3xl font-bold text-emerald-600 mt-1">${all.filter(r => r.status === 'อนุมัติแล้ว').length}</div>
-            <div class="text-[11px] text-slate-400 mt-1">หักล้างออกจากยอดเงินแต่เก็บประวัติไว้</div>
+            <div class="text-2xl font-bold text-emerald-600 mt-1">${all.filter(r => r.status === 'อนุมัติแล้ว').length} <span class="text-xs font-normal text-slate-500">รายการ</span></div>
           </div>
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-            <div class="text-xs text-slate-500">ปฏิเสธคำขอ</div>
-            <div class="text-3xl font-bold text-slate-700 mt-1">${all.filter(r => r.status === 'ไม่อนุมัติ').length}</div>
-            <div class="text-[11px] text-slate-400 mt-1">ข้อมูลยังคงสถานะ Active ตามเดิม</div>
+            <div class="text-xs text-slate-500">ปฏิเสธคำขอแล้ว</div>
+            <div class="text-2xl font-bold text-slate-700 mt-1">${all.filter(r => r.status === 'ไม่อนุมัติ').length} <span class="text-xs font-normal text-slate-500">รายการ</span></div>
           </div>
         </div>
 
         <!-- Pending Queue -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade">
-          <div class="px-5 py-4 bg-rose-50/70 border-b border-rose-100 flex items-center justify-between">
-            <h2 class="font-bold text-rose-900 text-sm flex items-center gap-2">
-              <i data-lucide="bell-ring" class="w-4 h-4 text-rose-600"></i> รายการรออนุมัติยกเลิกข้อมูล (${pending.length})
-            </h2>
-            <span class="text-[11px] text-rose-700 font-medium">อนุมัติ = เปลี่ยนสถานะเป็น Void (ไม่ลบแถวเดิม)</span>
+          <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+            <h3 class="font-bold text-sm flex items-center gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i> คิวคำขอยกเลิกข้อมูลที่รอดำเนินการ (${pending.length})
+            </h3>
+            <span class="text-[11px] text-slate-400">การอนุมัติจะเปลี่ยนสถานะเป็น Void (ไม่ลบแถวเดิม)</span>
           </div>
-
-          <div class="divide-y divide-slate-100">
+          <div class="divide-y divide-slate-100 text-xs">
             ${pending.map(r => `
-              <div class="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70">
-                <div class="space-y-1.5 text-xs">
+              <div class="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-amber-50/30 transition">
+                <div class="space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-amber-400">${esc(r.reqId)}</span>
-                    <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">${esc(r.targetSheet)}</span>
-                    <span class="font-mono font-bold text-slate-900">${esc(r.targetId)}</span>
+                    <span class="font-mono font-bold text-slate-900">${esc(r.reqId)}</span>
+                    <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">${esc(r.targetSheet)}</span>
+                    <span class="font-mono text-blue-700 font-bold">${esc(r.targetId)}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">รออนุมัติ</span>
                   </div>
-                  <div class="font-semibold text-slate-900 text-sm">${esc(r.summary)}</div>
-                  <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
-                    <b>เหตุผลผู้ขอ:</b> ${esc(r.reason)}
+                  <div class="font-semibold text-slate-800 text-sm">${esc(r.summary)}</div>
+                  <div class="text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg inline-block">
+                    <strong>เหตุผลที่ขอยกเลิก:</strong> ${esc(r.reason)}
                   </div>
-                  <div class="text-[11px] text-slate-400">ส่งคำขอโดย: <b>${esc(r.requestedBy)}</b> • เมื่อ: ${esc(r.requestedAt)}</div>
+                  <div class="text-[11px] text-slate-400">ส่งคำขอโดย: ${esc(r.requestedBy)} • วันที่ ${esc(r.requestedAt)}</div>
                 </div>
-
                 <div class="flex items-center gap-2 shrink-0">
-                  <button onclick="openProcessReqModal('${esc(r.reqId)}', 'approve')"
-                    class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
-                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> อนุมัติยกเลิก (Void)
+                  <button onclick="openDecisionModal('${esc(r.reqId)}', 'approve', '${esc(r.targetSheet)}', '${esc(r.targetId)}')"
+                    class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i> อนุมัติยกเลิก (Void)
                   </button>
-                  <button onclick="openProcessReqModal('${esc(r.reqId)}', 'reject')"
-                    class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                  <button onclick="openDecisionModal('${esc(r.reqId)}', 'reject', '${esc(r.targetSheet)}', '${esc(r.targetId)}')"
+                    class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold flex items-center gap-1.5 transition">
                     <i data-lucide="x-circle" class="w-4 h-4"></i> ปฏิเสธ
                   </button>
                 </div>
               </div>
             `).join('') || `
-              <div class="p-10 text-center text-slate-400 text-xs space-y-2">
-                <i data-lucide="check-circle" class="w-10 h-10 mx-auto text-emerald-400"></i>
-                <p class="font-medium text-slate-600">ไม่มีคำขอยกเลิกข้อมูลที่ค้างการพิจารณา</p>
+              <div class="p-10 text-center text-emerald-600 font-medium">
+                <i data-lucide="check-circle-2" class="w-9 h-9 mx-auto mb-2 opacity-80"></i>
+                ไม่มีคำขอยกเลิกข้อมูลค้างพิจารณา
               </div>
             `}
           </div>
@@ -645,40 +626,39 @@
         <!-- Processed History -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
-            <h3 class="font-bold text-slate-800 text-sm">ประวัติคำขอยกเลิกที่พิจารณาแล้ว (${history.length})</h3>
+            <h3 class="font-bold text-slate-900 text-sm">ประวัติคำขอที่พิจารณาแล้ว (${processed.length})</h3>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
-                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
-                  <th class="px-4 py-3">รหัสคำขอ</th>
-                  <th class="px-4 py-3">ตาราง / รหัสข้อมูล</th>
-                  <th class="px-4 py-3">เหตุผล & หมายเหตุแอดมิน</th>
-                  <th class="px-4 py-3">ผลการพิจารณา</th>
-                  <th class="px-4 py-3">วันเวลาดำเนินการ</th>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                  <th class="px-4 py-2.5">รหัสคำขอ / เป้าหมาย</th>
+                  <th class="px-4 py-2.5">รายการ & เหตุผล</th>
+                  <th class="px-4 py-2.5">ผู้ขอ</th>
+                  <th class="px-4 py-2.5">ผลการพิจารณา</th>
+                  <th class="px-4 py-2.5">หมายเหตุแอดมิน / เวลา</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${history.map(r => `
+                ${processed.map(r => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3 font-mono font-semibold">${esc(r.reqId)}</td>
-                    <td class="px-4 py-3">
-                      <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${esc(r.targetSheet)}</span>
-                      <span class="font-mono font-semibold ml-1">${esc(r.targetId)}</span>
-                      <div class="text-[11px] text-slate-500 mt-0.5">${esc(r.summary)}</div>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <div class="font-mono font-bold text-slate-800">${esc(r.reqId)}</div>
+                      <div class="text-[10px] text-blue-700 font-mono">[${esc(r.targetSheet)}] ${esc(r.targetId)}</div>
                     </td>
                     <td class="px-4 py-3">
-                      <div class="text-slate-700">ผู้ขอ (${esc(r.requestedBy)}): ${esc(r.reason)}</div>
-                      <div class="text-[11px] text-indigo-700 mt-0.5">แอดมิน: ${esc(r.adminNote || '-')}</div>
+                      <div class="font-medium text-slate-800">${esc(r.summary)}</div>
+                      <div class="text-[11px] text-slate-500">เหตุผล: ${esc(r.reason)}</div>
                     </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-slate-600">${esc(r.requestedBy)}<div class="text-[10px] text-slate-400">${esc(r.requestedAt)}</div></td>
                     <td class="px-4 py-3 whitespace-nowrap">
                       <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'อนุมัติแล้ว' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
                         ${esc(r.status)}
                       </span>
                     </td>
-                    <td class="px-4 py-3 text-[11px] text-slate-500 whitespace-nowrap">${esc(r.processedAt || '-')}</td>
+                    <td class="px-4 py-3 text-slate-600">${esc(r.adminNote || '-')}<div class="text-[10px] text-slate-400">${esc(r.processedAt || '-')}</div></td>
                   </tr>
-                `).join('') || `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติการพิจารณา</td></tr>`}
+                `).join('') || `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">ยังไม่มีประวัติคำขอที่พิจารณาแล้ว</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -686,85 +666,68 @@
       `;
     }
 
-    function openProcessReqModal(reqId, decision) {
-      const r = state.db.deleteRequests.find(x => x.reqId === reqId);
-      if (!r) return;
-      const isApprove = decision === 'approve';
-      openModal(isApprove ? `ยืนยันอนุมัติยกเลิกข้อมูล (Void): ${reqId}` : `ปฏิเสธคำขอยกเลิก: ${reqId}`, `
-        <form onsubmit="submitProcessDeleteReq(event, '${esc(reqId)}', '${decision}')" class="space-y-4">
-          <div class="p-3.5 rounded-xl border ${isApprove ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-800'}">
-            <div class="font-bold">[${esc(r.targetSheet)}] ${esc(r.targetId)} — ${esc(r.summary)}</div>
-            <div class="text-[11px] mt-1">เหตุผลผู้ขอ: ${esc(r.reason)}</div>
+    function openDecisionModal(reqId, decision, sheet, targetId) {
+      const isApp = decision === 'approve';
+      openModal(isApp ? `ยืนยันอนุมัติยกเลิกข้อมูล (Void): ${targetId}` : `ยืนยันปฏิเสธคำขอ: ${reqId}`, `
+        <form onsubmit="submitDecision(event, '${esc(reqId)}', '${decision}')" class="space-y-3">
+          <div class="p-3.5 rounded-xl border ${isApp ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-800'}">
+            <div class="font-bold">${isApp ? 'ข้อมูลจะถูกเปลี่ยนสถานะเป็น VOID (ไม่นับยอดเงิน แต่คงประวัติไว้ในชีท)' : 'ข้อมูลจะยังคงสถานะใช้งานปกติ (Active)'}</div>
+            <div class="font-mono text-[11px] mt-1">เป้าหมาย: [${esc(sheet)}] ${esc(targetId)}</div>
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">หมายเหตุการพิจารณาของแอดมิน *</label>
-            <textarea id="procAdminNote" rows="3" required placeholder="${isApprove ? 'เช่น ตรวจสอบแล้วลงรายการซ้ำจริง อนุมัติ Void ออกจากยอดบัญชี' : 'เช่น เอกสารใบเสร็จถูกต้อง ไม่สามารถยกเลิกได้'}"
+            <label class="block font-semibold text-slate-700 mb-1">หมายเหตุแอดมิน *</label>
+            <textarea id="decNote" required rows="2" placeholder="${isApp ? 'เช่น ตรวจสอบแล้วข้อมูลซ้ำ อนุมัติให้ Void' : 'เช่น ข้อมูลถูกต้องตามใบเสร็จ ไม่สามารถยกเลิกได้'}"
               class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
-            <button type="submit" id="btnConfirmProc" class="px-5 py-2 rounded-xl ${isApprove ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-800 hover:bg-slate-900'} text-white font-semibold">
-              ${isApprove ? 'ยืนยันอนุมัติ Void ข้อมูล' : 'ยืนยันปฏิเสธคำขอ'}
+            <button type="submit" class="px-5 py-2 rounded-xl ${isApp ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-800 hover:bg-slate-900 text-white'} font-semibold">
+              ${isApp ? 'ยืนยันอนุมัติ Void' : 'ยืนยันปฏิเสธคำขอ'}
             </button>
           </div>
         </form>
       `);
     }
 
-    async function submitProcessDeleteReq(e, reqId, decision) {
+    async function submitDecision(e, reqId, decision) {
       e.preventDefault();
-      const btn = document.getElementById('btnConfirmProc');
-      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
-      try {
-        await callAdminApi('processDeleteRequest', {
-          reqId,
-          decision,
-          adminNote: document.getElementById('procAdminNote').value.trim()
-        });
-        showToast(decision === 'approve' ? 'อนุมัติยกเลิกข้อมูล (Void) เรียบร้อยแล้ว' : 'ปฏิเสธคำขอยกเลิกเรียบร้อยแล้ว', 'success');
-        closeModal();
-        loadAllData();
-      } catch (err) {
-        showToast(err.message, 'error');
-        btn.disabled = false;
-      }
+      await runAdminSubmit(e.target, 'processDeleteRequest', {
+        reqId, decision,
+        adminNote: document.getElementById('decNote').value.trim()
+      }, decision === 'approve' ? 'อนุมัติยกเลิก (Void) เรียบร้อยแล้ว' : 'ปฏิเสธคำขอเรียบร้อยแล้ว');
     }
 
     /* ============================================================================
-     * TAB 2: RECORD INSPECTOR (DIRECT VOID / RESTORE)
+     * TAB 2: DATA INSPECTOR (DIRECT VOID / RESTORE)
      * ============================================================================ */
     function renderInspectorView() {
-      const sheetDefs = [
-        { key: 'Assets',      label: 'ครุภัณฑ์ (Assets)',        pk: 'assetCode',  title: 'name',        sub: 'location',    amt: 'cost' },
-        { key: 'Maintenance', label: 'ซ่อมบำรุง (Maintenance)',  pk: 'maintId',    title: 'assetName',   sub: 'description', amt: 'cost' },
-        { key: 'Contracts',   label: 'สัญญา (Contracts)',        pk: 'contractId', title: 'title',       sub: 'vendorName',  amt: 'cost' },
-        { key: 'Finance',     label: 'บัญชี (Finance)',          pk: 'txId',       title: 'description', sub: 'category',    amt: 'amount' }
-      ];
-      const curDef = sheetDefs.find(d => d.key === state.inspectorSheet) || sheetDefs[0];
-      const rawList = state.db[curDef.key.toLowerCase()] || [];
+      const sheetMap = {
+        Assets:      { label: 'ทะเบียนครุภัณฑ์ (Assets)', list: state.db.assets || [], pk: 'assetCode', title: r => r.name, sub: r => `${r.categoryCode} • ${r.location || '-'} • สถานะ: ${r.status}`, amt: r => r.cost },
+        Maintenance: { label: 'งานซ่อมบำรุง (Maintenance)', list: state.db.maintenance || [], pk: 'maintId', title: r => `${r.assetName} (${r.assetCode})`, sub: r => `${r.date} • ${r.description}`, amt: r => r.cost },
+        Contracts:   { label: 'สัญญาจัดซื้อจ้าง (Contracts)', list: state.db.contracts || [], pk: 'contractId', title: r => r.title, sub: r => `${r.vendorName} • ${r.startDate} ถึง ${r.endDate}`, amt: r => r.cost },
+        Finance:     { label: 'บัญชีรายรับ-รายจ่าย (Finance)', list: state.db.finance || [], pk: 'txId', title: r => `[${r.txType}] ${r.category} — ${r.description}`, sub: r => `${r.date} • แหล่งเงิน: ${r.fundSource}`, amt: r => r.amount }
+      };
 
-      const filtered = rawList.filter(item => {
-        if (state.inspectorFilterVoid === 'ACTIVE' && item.isVoid) return false;
-        if (state.inspectorFilterVoid === 'VOID' && !item.isVoid) return false;
+      const cur = sheetMap[state.inspectorSheet] || sheetMap.Maintenance;
+      const filtered = cur.list.filter(r => {
+        if (state.inspectorFilterVoid === 'ACTIVE' && r.isVoid) return false;
+        if (state.inspectorFilterVoid === 'VOID' && !r.isVoid) return false;
         if (state.inspectorSearch) {
           const q = state.inspectorSearch.toLowerCase();
-          return JSON.stringify(item).toLowerCase().includes(q);
+          return (String(r[cur.pk]) + ' ' + cur.title(r) + ' ' + cur.sub(r)).toLowerCase().includes(q);
         }
         return true;
       });
 
       return `
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3 animate-fade">
-          <div class="flex flex-wrap items-center gap-2">
-            ${sheetDefs.map(d => {
-              const cnt = (state.db[d.key.toLowerCase()] || []).length;
-              return `
-                <button onclick="state.inspectorSheet='${d.key}'; renderCurrentView();"
-                  class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${state.inspectorSheet === d.key ? 'bg-slate-900 text-amber-400 shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
-                  ${d.label} (${cnt})
-                </button>
-              `;
-            }).join('')}
+          <div class="flex flex-wrap gap-2">
+            ${Object.keys(sheetMap).map(k => `
+              <button onclick="state.inspectorSheet='${k}'; renderCurrentView();"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold transition ${state.inspectorSheet===k ? 'bg-slate-900 text-amber-400 shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                ${sheetMap[k].label} (${sheetMap[k].list.length})
+              </button>
+            `).join('')}
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -777,8 +740,8 @@
             <select onchange="state.inspectorFilterVoid=this.value; renderCurrentView();"
               class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
               <option value="ALL" ${state.inspectorFilterVoid==='ALL'?'selected':''}>แสดงทั้งหมด (Active + Void)</option>
-              <option value="ACTIVE" ${state.inspectorFilterVoid==='ACTIVE'?'selected':''}>เฉพาะ Active (ใช้งานปกติ)</option>
-              <option value="VOID" ${state.inspectorFilterVoid==='VOID'?'selected':''}>เฉพาะ Void (ถูกยกเลิกแล้ว)</option>
+              <option value="ACTIVE" ${state.inspectorFilterVoid==='ACTIVE'?'selected':''}>เฉพาะใช้งานปกติ (Active)</option>
+              <option value="VOID" ${state.inspectorFilterVoid==='VOID'?'selected':''}>เฉพาะที่ถูกยกเลิก (Void)</option>
             </select>
           </div>
         </div>
@@ -787,47 +750,40 @@
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
-                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
                   <th class="px-4 py-3">รหัสอ้างอิง</th>
-                  <th class="px-4 py-3">รายการ / รายละเอียด</th>
-                  <th class="px-4 py-3 text-right">มูลค่า (บาท)</th>
-                  <th class="px-4 py-3">สถานะข้อมูล</th>
+                  <th class="px-4 py-3">รายละเอียด</th>
+                  <th class="px-4 py-3 text-right">จำนวนเงิน</th>
+                  <th class="px-4 py-3 text-center">สถานะข้อมูล</th>
                   <th class="px-4 py-3 text-right">คำสั่งแอดมิน</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${filtered.map(item => {
-                  const idVal = item[curDef.pk];
+                ${filtered.map(r => {
+                  const pkVal = r[cur.pk];
                   return `
-                    <tr class="hover:bg-slate-50 ${item.isVoid ? 'void-row' : ''}">
-                      <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
-                        ${esc(idVal)}
-                        <div class="text-[10px] font-sans font-normal text-slate-400">${esc(item.date || item.createdAt || '')}</div>
-                      </td>
+                    <tr class="hover:bg-slate-50 transition ${r.isVoid ? 'void-row' : ''}">
+                      <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${esc(pkVal)}</td>
                       <td class="px-4 py-3">
-                        <div class="font-semibold text-slate-900">${esc(item[curDef.title] || '-')}</div>
-                        <div class="text-[11px] text-slate-500">${esc(item[curDef.sub] || '-')}</div>
-                        ${item.docName ? renderDocChip(item.docName, item.docUrl) : ''}
+                        <div class="font-semibold text-slate-800">${esc(cur.title(r))}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">${esc(cur.sub(r))}</div>
                       </td>
-                      <td class="px-4 py-3 text-right font-bold whitespace-nowrap">
-                        ${item.txType ? `<span class="text-[10px] mr-1 ${item.txType==='รายรับ'?'text-emerald-600':'text-rose-600'}">[${esc(item.txType)}]</span>` : ''}
-                        ${formatMoney(item[curDef.amt])}
-                      </td>
-                      <td class="px-4 py-3 whitespace-nowrap no-strike">
-                        ${item.isVoid
-                          ? '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">VOID (ยกเลิกแล้ว)</span>'
-                          : '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">ACTIVE</span>'}
+                      <td class="px-4 py-3 text-right font-bold whitespace-nowrap">${formatMoney(cur.amt(r))} ฿</td>
+                      <td class="px-4 py-3 text-center whitespace-nowrap no-strike">
+                        ${r.isVoid
+                          ? `<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">VOID</span>`
+                          : `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">ACTIVE</span>`}
                       </td>
                       <td class="px-4 py-3 text-right whitespace-nowrap no-strike">
-                        ${item.isVoid ? `
-                          <button onclick="openDirectVoidModal('${curDef.key}', '${esc(idVal)}', false)"
-                            class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-[11px] transition">
+                        ${r.isVoid ? `
+                          <button onclick="openToggleVoidModal('${state.inspectorSheet}', '${esc(pkVal)}', false, '${esc(cur.title(r))}')"
+                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">
                             กู้คืน (Restore)
                           </button>
                         ` : `
-                          <button onclick="openDirectVoidModal('${curDef.key}', '${esc(idVal)}', true)"
-                            class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] transition">
-                            สั่งยกเลิก (Void)
+                          <button onclick="openToggleVoidModal('${state.inspectorSheet}', '${esc(pkVal)}', true, '${esc(cur.title(r))}')"
+                            class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-semibold transition">
+                            สั่ง Void
                           </button>
                         `}
                       </td>
@@ -841,180 +797,166 @@
       `;
     }
 
-    function openDirectVoidModal(targetSheet, targetId, nextVoid) {
-      openModal(nextVoid ? `แอดมินสั่งยกเลิกข้อมูล (Void): ${targetId}` : `กู้คืนสถานะข้อมูล (Restore): ${targetId}`, `
-        <form onsubmit="submitDirectVoid(event, '${esc(targetSheet)}', '${esc(targetId)}', ${nextVoid})" class="space-y-4">
-          <div class="p-3.5 rounded-xl border ${nextVoid ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}">
-            <div class="font-bold">[${esc(targetSheet)}] ${esc(targetId)}</div>
-            <p class="text-[11px] mt-1">${nextVoid ? 'รายการนี้จะถูกเปลี่ยนสถานะเป็น Void (ไม่นับรวมในยอดเงินและครุภัณฑ์ใช้งาน) แต่ยังคงเก็บประวัติเดิมไว้ตรวจสอบได้' : 'รายการนี้จะถูกกู้คืนกลับเป็นสถานะ Active และกลับมานับรวมในยอดบัญชีตามเดิม'}</p>
+    function openToggleVoidModal(targetSheet, targetId, nextVoid, summary) {
+      openModal(nextVoid ? `แอดมินสั่งยกเลิกข้อมูล (Void): ${targetId}` : `แอดมินกู้คืนข้อมูล (Restore): ${targetId}`, `
+        <form onsubmit="submitToggleVoid(event, '${esc(targetSheet)}', '${esc(targetId)}', ${nextVoid})" class="space-y-3">
+          <div class="p-3 rounded-xl border ${nextVoid ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}">
+            <div class="font-mono font-bold">[${esc(targetSheet)}] ${esc(targetId)}</div>
+            <div class="mt-0.5">${esc(summary)}</div>
           </div>
           <div>
-            <label class="block font-semibold text-slate-700 mb-1">ระบุเหตุผลการดำเนินการของแอดมิน *</label>
-            <textarea id="directVoidReason" rows="3" required placeholder="ระบุเหตุผลเพื่อลงบันทึกใน Audit Trail..." class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+            <label class="block font-semibold text-slate-700 mb-1">ระบุเหตุผล (บันทึกใน Audit Log) *</label>
+            <input id="voidReason" required placeholder="${nextVoid ? 'เช่น บันทึกรายการผิดพลาด ยกเลิกโดยแอดมิน' : 'เช่น กู้คืนข้อมูลเนื่องจากรายการถูกต้อง'}"
+              class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
-            <button type="submit" id="btnDirectVoid" class="px-5 py-2 rounded-xl ${nextVoid ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-semibold">
-              ${nextVoid ? 'ยืนยันสั่ง Void ข้อมูล' : 'ยืนยันกู้คืนข้อมูล'}
+            <button type="submit" class="px-5 py-2 rounded-xl ${nextVoid ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-semibold">
+              ${nextVoid ? 'ยืนยันสั่ง Void' : 'ยืนยันกู้คืน (Restore)'}
             </button>
           </div>
         </form>
       `);
     }
 
-    async function submitDirectVoid(e, targetSheet, targetId, isVoid) {
+    async function submitToggleVoid(e, targetSheet, targetId, isVoid) {
       e.preventDefault();
-      const btn = document.getElementById('btnDirectVoid');
-      btn.disabled = true; btn.textContent = 'กำลังดำเนินการ...';
-      try {
-        await callAdminApi('toggleVoidRecord', {
-          targetSheet, targetId, isVoid,
-          reason: document.getElementById('directVoidReason').value.trim()
-        });
-        showToast(isVoid ? 'เปลี่ยนสถานะข้อมูลเป็น Void เรียบร้อย' : 'กู้คืนข้อมูลกลับเป็น Active เรียบร้อย', 'success');
-        closeModal();
-        loadAllData();
-      } catch (err) {
-        showToast(err.message, 'error');
-        btn.disabled = false;
-      }
+      await runAdminSubmit(e.target, 'toggleVoidRecord', {
+        targetSheet, targetId, isVoid,
+        reason: document.getElementById('voidReason').value.trim()
+      }, isVoid ? 'เปลี่ยนสถานะข้อมูลเป็น Void เรียบร้อยแล้ว' : 'กู้คืนสถานะข้อมูลเป็น Active เรียบร้อยแล้ว');
     }
 
     /* ============================================================================
-     * TAB 3: CATEGORY MANAGER
+     * TAB 3: CATEGORY MANAGEMENT
      * ============================================================================ */
     function renderCategoriesView() {
       const cats = state.db.categories || [];
       return `
-        <div class="flex items-center justify-between gap-3 animate-fade">
-          <div class="text-xs text-slate-500">หมวดหมู่ทั้งหมด <b>${cats.length}</b> หมวด (ปิดใช้งานได้โดยไม่กระทบครุภัณฑ์เดิม)</div>
-          <button onclick="openAdminCategoryModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
-            <i data-lucide="folder-plus" class="w-4 h-4"></i> เพิ่มหมวดหมู่ใหม่
+        <div class="flex items-center justify-between animate-fade">
+          <button onclick="openAddCatModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-semibold shadow-sm transition">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i> เพิ่มหมวดหมู่ครุภัณฑ์ใหม่
           </button>
+          <span class="text-xs text-slate-500">ทั้งหมด ${cats.length} หมวดหมู่</span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade">
-          ${cats.map(c => {
-            const count = (state.db.assets || []).filter(a => !a.isVoid && a.categoryCode === c.code).length;
-            const isActive = c.status === 'Active';
-            return `
-              <div class="bg-white rounded-2xl p-5 border ${isActive ? 'border-slate-200' : 'border-slate-200 opacity-65 bg-slate-50'} shadow-sm flex flex-col justify-between gap-4">
-                <div>
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-amber-400 text-xs">${esc(c.code)}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
-                      ${isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-                  <h3 class="font-bold text-slate-900 text-sm mt-3">${esc(c.name)}</h3>
-                  <p class="text-[11px] text-slate-500 mt-1">${esc(c.description || '-')}</p>
-                </div>
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span class="text-slate-500">ครุภัณฑ์ใช้งาน: <b>${count}</b></span>
-                  <div class="flex gap-1.5">
-                    <button onclick="openEditCategoryModal('${esc(c.code)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">แก้ไข</button>
-                    <button onclick="toggleCategoryStatus('${esc(c.code)}', '${isActive ? 'Inactive' : 'Active'}')"
-                      class="px-2.5 py-1 rounded-lg ${isActive ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'} font-medium">
-                      ${isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')}
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th class="px-4 py-3">รหัสหมวด</th>
+                  <th class="px-4 py-3">ชื่อหมวดหมู่</th>
+                  <th class="px-4 py-3">รายละเอียด</th>
+                  <th class="px-4 py-3 text-center">จำนวนครุภัณฑ์</th>
+                  <th class="px-4 py-3 text-center">สถานะ</th>
+                  <th class="px-4 py-3 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${cats.map(c => {
+                  const cnt = (state.db.assets || []).filter(a => !a.isVoid && a.categoryCode === c.code).length;
+                  const isAct = c.status === 'Active';
+                  return `
+                    <tr class="hover:bg-slate-50 ${!isAct ? 'opacity-60 bg-slate-50' : ''}">
+                      <td class="px-4 py-3 font-mono font-bold text-blue-700">${esc(c.code)}</td>
+                      <td class="px-4 py-3 font-semibold text-slate-900">${esc(c.name)}</td>
+                      <td class="px-4 py-3 text-slate-600">${esc(c.description || '-')}</td>
+                      <td class="px-4 py-3 text-center font-bold">${cnt}</td>
+                      <td class="px-4 py-3 text-center">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isAct ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+                          ${isAct ? 'ใช้งาน' : 'ปิดใช้งาน'}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <div class="inline-flex gap-1.5">
+                          <button onclick="openEditCatModal('${esc(c.code)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px]">แก้ไข</button>
+                          <button onclick="toggleCategoryStatus('${esc(c.code)}', '${isAct ? 'Inactive' : 'Active'}')"
+                            class="px-2.5 py-1 rounded-lg ${isAct ? 'bg-rose-50 hover:bg-rose-100 text-rose-700' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'} font-semibold text-[11px]">
+                            ${isAct ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
     }
 
-    function openAdminCategoryModal() {
+    function openAddCatModal() {
       openModal('เพิ่มหมวดหมู่ครุภัณฑ์ใหม่', `
-        <form onsubmit="submitAdminCategory(event)" class="space-y-4">
+        <form onsubmit="submitAdminAddCat(event)" class="space-y-3">
           <div class="grid grid-cols-3 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1">รหัส (อังกฤษ) *</label>
-              <input id="acCode" type="text" required maxlength="5" placeholder="เช่น GYM" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" />
-            </div>
-            <div class="col-span-2">
-              <label class="block font-semibold text-slate-700 mb-1">ชื่อหมวดหมู่ *</label>
-              <input id="acName" type="text" required placeholder="เช่น อุปกรณ์ฟิตเนส" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-            </div>
+            <div><label class="block font-semibold text-slate-700 mb-1">รหัส (อังกฤษ) *</label><input id="aCatCode" required maxlength="5" placeholder="เช่น GYM" class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase font-mono" /></div>
+            <div class="col-span-2"><label class="block font-semibold text-slate-700 mb-1">ชื่อหมวดหมู่ *</label><input id="aCatName" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
           </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">รายละเอียด</label>
-            <textarea id="acDesc" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
-          </div>
-          <div class="flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700">ยกเลิก</button>
+          <div><label class="block font-semibold text-slate-700 mb-1">รายละเอียด</label><input id="aCatDesc" class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
             <button type="submit" class="px-5 py-2 rounded-xl bg-slate-900 text-amber-400 font-semibold">บันทึกหมวดหมู่</button>
           </div>
         </form>
       `);
     }
 
-    async function submitAdminCategory(e) {
+    async function submitAdminAddCat(e) {
       e.preventDefault();
-      try {
-        await callAdminApi('addCategory', {
-          code: document.getElementById('acCode').value.trim().toUpperCase(),
-          name: document.getElementById('acName').value.trim(),
-          description: document.getElementById('acDesc').value.trim()
-        });
-        showToast('เพิ่มหมวดหมู่สำเร็จ', 'success');
-        closeModal();
-        loadAllData();
-      } catch (err) { showToast(err.message, 'error'); }
+      await runAdminSubmit(e.target, 'addCategory', {
+        code: document.getElementById('aCatCode').value.trim().toUpperCase(),
+        name: document.getElementById('aCatName').value.trim(),
+        description: document.getElementById('aCatDesc').value.trim()
+      }, 'เพิ่มหมวดหมู่เรียบร้อยแล้ว');
     }
 
-    function openEditCategoryModal(code) {
+    function openEditCatModal(code) {
       const c = state.db.categories.find(x => x.code === code);
       if (!c) return;
       openModal(`แก้ไขหมวดหมู่: ${c.code}`, `
-        <form onsubmit="submitEditCategory(event, '${esc(c.code)}')" class="space-y-4">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">ชื่อหมวดหมู่ *</label>
-            <input id="ecName" type="text" required value="${esc(c.name)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">รายละเอียด</label>
-            <textarea id="ecDesc" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl">${esc(c.description || '')}</textarea>
-          </div>
-          <div class="flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700">ยกเลิก</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold">บันทึกการแก้ไข</button>
+        <form onsubmit="submitAdminEditCat(event, '${esc(c.code)}')" class="space-y-3">
+          <div><label class="block font-semibold text-slate-700 mb-1">ชื่อหมวดหมู่ *</label><input id="eCatName" required value="${esc(c.name)}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
+          <div><label class="block font-semibold text-slate-700 mb-1">รายละเอียด</label><input id="eCatDesc" value="${esc(c.description || '')}" class="w-full px-3 py-2 border border-slate-300 rounded-xl" /></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-semibold">บันทึกการแก้ไข</button>
           </div>
         </form>
       `);
     }
 
-    async function submitEditCategory(e, code) {
+    async function submitAdminEditCat(e, code) {
       e.preventDefault();
-      try {
-        await callAdminApi('updateCategory', {
-          code,
-          name: document.getElementById('ecName').value.trim(),
-          description: document.getElementById('ecDesc').value.trim()
-        });
-        showToast('อัปเดตหมวดหมู่เรียบร้อย', 'success');
-        closeModal();
-        loadAllData();
-      } catch (err) { showToast(err.message, 'error'); }
+      await runAdminSubmit(e.target, 'updateCategory', {
+        code,
+        name: document.getElementById('eCatName').value.trim(),
+        description: document.getElementById('eCatDesc').value.trim()
+      }, 'อัปเดตหมวดหมู่เรียบร้อยแล้ว');
     }
 
     async function toggleCategoryStatus(code, nextStatus) {
       try {
-        await callAdminApi('updateCategory', { code, status: nextStatus });
+        const res = await callAdminApi('updateCategory', { code, status: nextStatus });
+        if (res && res.data) state.db = res.data;
+        renderCurrentView();
         showToast(`เปลี่ยนสถานะหมวด ${code} เป็น ${nextStatus} แล้ว`, 'success');
-        loadAllData();
-      } catch (err) { showToast(err.message, 'error'); }
+      } catch (err) {
+        showToast('เปลี่ยนสถานะไม่สำเร็จ: ' + err.message, 'error');
+      }
     }
 
     /* ============================================================================
-     * TAB 4: FINANCIAL RECONCILIATION & COMPLIANCE AUDIT
+     * TAB 4: FINANCIAL RECONCILIATION & COMPLIANCE AUDIT (รองรับ รายวัน / รายเดือน / รายปี)
      * ============================================================================ */
     function renderReconcileView() {
-      const fin = state.db.finance || [];
+      const fin = getAdminFinanceByPeriod();
       const active = fin.filter(f => !f.isVoid);
       const voided = fin.filter(f => f.isVoid);
+      const periodLabel = formatAdminPeriodLabel();
+      const availYears = getAdminAvailableFinanceYears();
+      const breakdown = buildAdminReconcileBreakdown(fin);
 
       const totInc = active.filter(f => f.txType === 'รายรับ').reduce((s, f) => s + Number(f.amount || 0), 0);
       const totExp = active.filter(f => f.txType === 'รายจ่าย').reduce((s, f) => s + Number(f.amount || 0), 0);
@@ -1023,18 +965,74 @@
       const pendingRetro = (state.db.maintenance || []).filter(m => !m.isVoid && m.retroLetterStatus === 'รอทำหนังสือย้อนหลัง');
 
       return `
+        <!-- Period Switcher Bar (ทั้งหมด / รายวัน / รายเดือน / รายปี) -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-700 mr-1 flex items-center gap-1.5">
+                <i data-lucide="calendar-range" class="w-4 h-4 text-amber-600"></i> ช่วงเวลากระทบยอด:
+              </span>
+              ${[
+                { key: 'ALL', label: 'ทั้งหมด' },
+                { key: 'DAILY', label: 'รายวัน' },
+                { key: 'MONTHLY', label: 'รายเดือน' },
+                { key: 'YEARLY', label: 'รายปี' }
+              ].map(p => `
+                <button onclick="setAdminReconcilePeriod('${p.key}')"
+                  class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${state.reconcilePeriodType === p.key ? 'bg-slate-900 text-amber-400 shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                  ${p.label}
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Dynamic Date / Month / Year Picker -->
+            <div class="flex flex-wrap items-center gap-2">
+              ${state.reconcilePeriodType === 'DAILY' ? `
+                <input type="date" value="${esc(state.reconcileDate)}" onchange="state.reconcileDate=this.value; renderCurrentView();"
+                  class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500" />
+                <button onclick="state.reconcileDate=getTodayStr(); renderCurrentView();"
+                  class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">วันนี้</button>
+              ` : ''}
+
+              ${state.reconcilePeriodType === 'MONTHLY' ? `
+                <input type="month" value="${esc(state.reconcileMonth)}" onchange="state.reconcileMonth=this.value; renderCurrentView();"
+                  class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-amber-500" />
+                <button onclick="state.reconcileMonth=getTodayStr().slice(0,7); renderCurrentView();"
+                  class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">เดือนนี้</button>
+              ` : ''}
+
+              ${state.reconcilePeriodType === 'YEARLY' ? `
+                <select onchange="state.reconcileYear=this.value; renderCurrentView();"
+                  class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-amber-500">
+                  ${availYears.map(y => `<option value="${y}" ${state.reconcileYear===y?'selected':''}>พ.ศ. ${Number(y) + 543} (${y})</option>`).join('')}
+                </select>
+                <button onclick="state.reconcileYear=getTodayStr().slice(0,4); renderCurrentView();"
+                  class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">ปีนี้</button>
+              ` : ''}
+
+              <span class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 text-xs font-semibold">
+                ${esc(periodLabel)} • Active ${active.length} / Void ${voided.length}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade">
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <div class="text-xs text-slate-500">รายรับสุทธิ (Active)</div>
             <div class="text-xl font-bold text-emerald-600 mt-1">+ ${formatMoney(totInc)} ฿</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${esc(periodLabel)}</div>
           </div>
           <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
             <div class="text-xs text-slate-500">รายจ่ายสุทธิ (Active)</div>
             <div class="text-xl font-bold text-rose-600 mt-1">- ${formatMoney(totExp)} ฿</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${esc(periodLabel)}</div>
           </div>
           <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm">
             <div class="text-xs text-slate-300">ยอดคงเหลือกระทบยอด</div>
             <div class="text-xl font-bold mt-1 ${(totInc - totExp) >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatMoney(totInc - totExp)} ฿</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${esc(periodLabel)}</div>
           </div>
           <div class="bg-rose-50 rounded-2xl p-5 border border-rose-200">
             <div class="text-xs text-rose-700">ยอดรายการที่ถูก Void (${voided.length} รายการ)</div>
@@ -1043,12 +1041,63 @@
           </div>
         </div>
 
+        <!-- Period Breakdown Drill-Down Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade">
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-amber-600"></i> ${esc(breakdown.title)}
+              </h3>
+              <p class="text-[11px] text-slate-500">${esc(breakdown.subtitle)}</p>
+            </div>
+            ${state.reconcilePeriodType !== 'ALL' ? `
+              <button onclick="setAdminReconcilePeriod('ALL')" class="text-xs text-blue-600 hover:underline font-medium">กลับไปดูรวมทั้งหมด</button>
+            ` : ''}
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+                  <th class="px-4 py-2.5">${esc(breakdown.colLabel)}</th>
+                  <th class="px-4 py-2.5 text-center">Active / Void</th>
+                  <th class="px-4 py-2.5 text-right">รายรับ (Active)</th>
+                  <th class="px-4 py-2.5 text-right">รายจ่าย (Active)</th>
+                  <th class="px-4 py-2.5 text-right">คงเหลือสุทธิ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${breakdown.rows.map(r => `
+                  <tr ${r.drillType ? `onclick="drillDownAdminReconcilePeriod('${r.drillType}', '${esc(r.drillValue)}')"` : ''}
+                    class="${r.drillType ? 'cursor-pointer hover:bg-amber-50/70' : 'hover:bg-slate-50'} transition">
+                    <td class="px-4 py-2.5 font-semibold text-slate-900">
+                      <span class="inline-flex items-center gap-1.5">
+                        ${esc(r.label)}
+                        ${r.drillType ? '<i data-lucide="chevron-right" class="w-3.5 h-3.5 text-amber-600"></i>' : ''}
+                      </span>
+                    </td>
+                    <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                      <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold text-[10px]">${r.activeCount}</span>
+                      ${r.voidCount > 0 ? `<span class="ml-1 px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold text-[10px]">Void ${r.voidCount}</span>` : ''}
+                    </td>
+                    <td class="px-4 py-2.5 text-right text-emerald-600 font-medium">+ ${formatMoney(r.inc)}</td>
+                    <td class="px-4 py-2.5 text-right text-rose-600 font-medium">- ${formatMoney(r.exp)}</td>
+                    <td class="px-4 py-2.5 text-right font-bold ${r.net >= 0 ? 'text-slate-900' : 'text-rose-600'}">${formatMoney(r.net)} ฿</td>
+                  </tr>
+                `).join('') || `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">ไม่มีรายการทางบัญชีในช่วงเวลานี้</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- Fund Source Breakdown Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade">
-          <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-bold text-slate-900 text-sm">ตารางกระทบยอดแยกตามแหล่งเงิน</h3>
-            <button onclick="exportAuditReportCSV()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-amber-400 text-xs font-semibold flex items-center gap-1.5">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i> ส่งออกรายงานบัญชี CSV
+          <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">ตารางกระทบยอดแยกตามแหล่งเงิน (${esc(periodLabel)})</h3>
+              <p class="text-[11px] text-slate-500">คำนวณเฉพาะรายการ Active และแสดงจำนวนรายการ Void แยกให้ตรวจสอบ</p>
+            </div>
+            <button onclick="exportAuditReportCSV()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> ส่งออกรายงาน CSV ตามช่วงเวลา
             </button>
           </div>
           <div class="overflow-x-auto">
@@ -1074,10 +1123,17 @@
                       <td class="px-4 py-3 text-right text-emerald-600 font-medium">${formatMoney(inc)}</td>
                       <td class="px-4 py-3 text-right text-rose-600 font-medium">${formatMoney(exp)}</td>
                       <td class="px-4 py-3 text-right font-bold ${net >= 0 ? 'text-slate-900' : 'text-rose-600'}">${formatMoney(net)} ฿</td>
-                      <td class="px-4 py-3 text-right text-slate-500">${vCnt} รายการ</td>
+                      <td class="px-4 py-3 text-right ${vCnt > 0 ? 'text-rose-600 font-semibold' : 'text-slate-500'}">${vCnt} รายการ</td>
                     </tr>
                   `;
                 }).join('')}
+                <tr class="bg-slate-900 text-white font-bold">
+                  <td class="px-4 py-3">รวมทุกแหล่งเงิน (${esc(periodLabel)})</td>
+                  <td class="px-4 py-3 text-right text-emerald-400">${formatMoney(totInc)}</td>
+                  <td class="px-4 py-3 text-right text-rose-400">${formatMoney(totExp)}</td>
+                  <td class="px-4 py-3 text-right ${(totInc - totExp) >= 0 ? 'text-amber-400' : 'text-rose-400'}">${formatMoney(totInc - totExp)} ฿</td>
+                  <td class="px-4 py-3 text-right text-rose-300">${voided.length} รายการ</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1104,17 +1160,125 @@
       `;
     }
 
+    function setAdminReconcilePeriod(periodType) {
+      state.reconcilePeriodType = periodType;
+      renderCurrentView();
+    }
+
+    function drillDownAdminReconcilePeriod(targetType, value) {
+      state.reconcilePeriodType = targetType;
+      if (targetType === 'YEARLY') state.reconcileYear = value;
+      else if (targetType === 'MONTHLY') state.reconcileMonth = value;
+      else if (targetType === 'DAILY') state.reconcileDate = value;
+      renderCurrentView();
+    }
+
+    function getAdminFinanceByPeriod() {
+      const all = state.db.finance || [];
+      if (state.reconcilePeriodType === 'ALL') return all;
+      return all.filter(tx => {
+        const d = String(tx.date || '').trim().slice(0, 10);
+        if (!d) return false;
+        if (state.reconcilePeriodType === 'DAILY') return d === state.reconcileDate;
+        if (state.reconcilePeriodType === 'MONTHLY') return d.slice(0, 7) === state.reconcileMonth;
+        if (state.reconcilePeriodType === 'YEARLY') return d.slice(0, 4) === state.reconcileYear;
+        return true;
+      });
+    }
+
+    function getAdminAvailableFinanceYears() {
+      const years = new Set([getTodayStr().slice(0, 4)]);
+      (state.db.finance || []).forEach(tx => {
+        const y = String(tx.date || '').trim().slice(0, 4);
+        if (/^\d{4}$/.test(y)) years.add(y);
+      });
+      return Array.from(years).sort((a, b) => b.localeCompare(a));
+    }
+
+    function formatAdminPeriodLabel() {
+      if (state.reconcilePeriodType === 'DAILY') return `รายวัน: ${formatThaiDateShort(state.reconcileDate)}`;
+      if (state.reconcilePeriodType === 'MONTHLY') return `รายเดือน: ${formatThaiMonthYear(state.reconcileMonth)}`;
+      if (state.reconcilePeriodType === 'YEARLY') return `รายปี: พ.ศ. ${Number(state.reconcileYear) + 543}`;
+      return 'ทั้งหมดทุกช่วงเวลา';
+    }
+
+    function buildAdminReconcileBreakdown(periodTx) {
+      const map = {};
+      const accumulate = (key, label, tx, drillType = null, drillValue = '') => {
+        if (!map[key]) map[key] = { key, label, activeCount: 0, voidCount: 0, inc: 0, exp: 0, net: 0, drillType, drillValue };
+        if (tx.isVoid) {
+          map[key].voidCount += 1;
+          return;
+        }
+        const amt = Number(tx.amount || 0);
+        map[key].activeCount += 1;
+        if (tx.txType === 'รายรับ') { map[key].inc += amt; map[key].net += amt; }
+        else { map[key].exp += amt; map[key].net -= amt; }
+      };
+
+      if (state.reconcilePeriodType === 'ALL') {
+        periodTx.forEach(tx => {
+          const y = String(tx.date || '').trim().slice(0, 4) || 'ไม่ระบุ';
+          const label = /^\d{4}$/.test(y) ? `พ.ศ. ${Number(y) + 543} (${y})` : y;
+          accumulate(y, label, tx, /^\d{4}$/.test(y) ? 'YEARLY' : null, y);
+        });
+        return {
+          title: 'สรุปยอดกระทบยอดรายปี (ทุกปีที่มีรายการ)',
+          subtitle: 'คลิกที่แถวปีเพื่อเจาะดูยอดรายเดือนและจำนวนรายการ Void ของปีนั้น',
+          colLabel: 'ปี พ.ศ.',
+          rows: Object.values(map).sort((a, b) => b.key.localeCompare(a.key))
+        };
+      }
+
+      if (state.reconcilePeriodType === 'YEARLY') {
+        periodTx.forEach(tx => {
+          const ym = String(tx.date || '').trim().slice(0, 7) || 'ไม่ระบุ';
+          accumulate(ym, formatThaiMonthYear(ym), tx, /^\d{4}-\d{2}$/.test(ym) ? 'MONTHLY' : null, ym);
+        });
+        return {
+          title: `สรุปยอดกระทบยอดรายเดือน ประจำปี พ.ศ. ${Number(state.reconcileYear) + 543}`,
+          subtitle: 'คลิกที่แถวเดือนเพื่อเจาะดูยอดรายวันของเดือนนั้น',
+          colLabel: 'เดือน / ปี',
+          rows: Object.values(map).sort((a, b) => b.key.localeCompare(a.key))
+        };
+      }
+
+      if (state.reconcilePeriodType === 'MONTHLY') {
+        periodTx.forEach(tx => {
+          const d = String(tx.date || '').trim().slice(0, 10) || 'ไม่ระบุ';
+          accumulate(d, formatThaiDateShort(d), tx, /^\d{4}-\d{2}-\d{2}$/.test(d) ? 'DAILY' : null, d);
+        });
+        return {
+          title: `สรุปยอดกระทบยอดรายวัน ประจำเดือน ${formatThaiMonthYear(state.reconcileMonth)}`,
+          subtitle: 'คลิกที่แถววันที่เพื่อดูรายละเอียดแยกตามหมวดหมู่ของวันนั้น',
+          colLabel: 'วันที่',
+          rows: Object.values(map).sort((a, b) => b.key.localeCompare(a.key))
+        };
+      }
+
+      periodTx.forEach(tx => {
+        const key = `${tx.txType}__${tx.category || 'อื่นๆ'}`;
+        accumulate(key, `[${tx.txType}] ${tx.category || 'อื่นๆ'}`, tx, null, '');
+      });
+      return {
+        title: `สรุปยอดกระทบยอดตามหมวดหมู่ ประจำวันที่ ${formatThaiDateShort(state.reconcileDate)}`,
+        subtitle: 'แสดงยอด Active และจำนวนรายการ Void แยกตามหมวดหมู่ของวันนั้น',
+        colLabel: 'หมวดหมู่บัญชี',
+        rows: Object.values(map).sort((a, b) => a.key.localeCompare(b.key))
+      };
+    }
+
     /* ============================================================================
      * TAB 5: FULL IMMUTABLE AUDIT TRAIL
      * ============================================================================ */
     function renderAuditView() {
       const logs = state.db.auditLogs || [];
-      const modules = ['ALL', ...Array.from(new Set(logs.map(l => l.module).filter(Boolean)))];
+      const modules = Array.from(new Set(logs.map(l => l.module).filter(Boolean)));
       const filtered = logs.filter(l => {
         if (state.auditModule !== 'ALL' && l.module !== state.auditModule) return false;
         if (state.auditSearch) {
           const q = state.auditSearch.toLowerCase();
-          return (l.logId + ' ' + l.action + ' ' + l.details + ' ' + l.actor + ' ' + l.refId).toLowerCase().includes(q);
+          return (l.logId + ' ' + l.module + ' ' + l.refId + ' ' + l.action + ' ' + l.actor + ' ' + l.details).toLowerCase().includes(q);
         }
         return true;
       });
@@ -1124,11 +1288,13 @@
           <div class="sm:col-span-2 relative">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
             <input type="text" value="${esc(state.auditSearch)}" oninput="state.auditSearch=this.value; renderCurrentView();"
-              placeholder="ค้นหาผู้ดำเนินการ รหัสอ้างอิง หรือรายละเอียด..."
-              class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs" />
+              placeholder="ค้นหารหัสอ้างอิง ชื่อผู้ดำเนินการ การกระทำ รายละเอียด..."
+              class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-amber-500" />
           </div>
-          <select onchange="state.auditModule=this.value; renderCurrentView();" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
-            ${modules.map(m => `<option value="${esc(m)}" ${state.auditModule===m?'selected':''}>${m === 'ALL' ? 'ทุกโมดูล' : esc(m)}</option>`).join('')}
+          <select onchange="state.auditModule=this.value; renderCurrentView();"
+            class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+            <option value="ALL" ${state.auditModule==='ALL'?'selected':''}>ทุกโมดูล (${logs.length})</option>
+            ${modules.map(m => `<option value="${esc(m)}" ${state.auditModule===m?'selected':''}>${esc(m)}</option>`).join('')}
           </select>
         </div>
 
@@ -1136,31 +1302,31 @@
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
-                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
-                  <th class="px-4 py-3">วันเวลา / รหัส</th>
-                  <th class="px-4 py-3">โมดูล / อ้างอิง</th>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th class="px-4 py-3">รหัส / วันเวลา</th>
+                  <th class="px-4 py-3">โมดูล / เป้าหมาย</th>
                   <th class="px-4 py-3">การดำเนินการ & รายละเอียด</th>
                   <th class="px-4 py-3">ผู้ดำเนินการ</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${filtered.map(l => `
+                ${filtered.slice(0, 150).map(l => `
                   <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3 whitespace-nowrap">
-                      <div class="font-medium text-slate-800">${esc(l.timestamp)}</div>
-                      <div class="font-mono text-[10px] text-slate-400">${esc(l.logId)}</div>
+                    <td class="px-4 py-2.5 whitespace-nowrap">
+                      <div class="font-mono font-semibold text-slate-800">${esc(l.logId)}</div>
+                      <div class="text-[10px] text-slate-400 font-mono">${esc(l.timestamp)}</div>
                     </td>
-                    <td class="px-4 py-3 whitespace-nowrap">
+                    <td class="px-4 py-2.5 whitespace-nowrap">
                       <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${esc(l.module)}</span>
-                      <div class="font-mono text-[11px] text-blue-700 mt-0.5">${esc(l.refId)}</div>
+                      <div class="font-mono text-[11px] text-blue-700 font-semibold mt-0.5">${esc(l.refId)}</div>
                     </td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-2.5">
                       <div class="font-semibold text-slate-900">${esc(l.action)}</div>
                       <div class="text-[11px] text-slate-600 mt-0.5">${esc(l.details)}</div>
                     </td>
-                    <td class="px-4 py-3 whitespace-nowrap font-medium text-slate-700">${esc(l.actor)}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap font-medium text-slate-700">${esc(l.actor)}</td>
                   </tr>
-                `).join('') || `<tr><td colspan="4" class="px-4 py-10 text-center text-slate-400">ไม่พบประวัติการทำงาน</td></tr>`}
+                `).join('') || `<tr><td colspan="4" class="px-4 py-10 text-center text-slate-400">ไม่พบประวัติการบันทึก</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1169,121 +1335,132 @@
     }
 
     /* ============================================================================
-     * TAB 6: SYSTEM & GOOGLE SHEET SETUP
+     * TAB 6: SYSTEM & GOOGLE SHEET SETTINGS
      * ============================================================================ */
     function renderSystemView() {
       return `
-        <div class="max-w-3xl space-y-5 animate-fade">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 animate-fade">
+          <!-- Connection Card -->
           <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
             <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <i data-lucide="link" class="w-4 h-4 text-blue-600"></i> เชื่อมต่อ Google Apps Script (code.gs)
+              <i data-lucide="link" class="w-4 h-4 text-blue-600"></i> การเชื่อมต่อ Google Apps Script (code.gs)
             </h3>
-            <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 space-y-1">
-              <div class="font-bold">Google Sheet เป้าหมายของโครงการ:</div>
-              <a href="${SHEET_DIRECT_URL}" target="_blank" class="underline break-all text-blue-700">${SHEET_DIRECT_URL}</a>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px]">
+              <strong>Google Sheet ปลายทาง:</strong><br/>
+              <a href="${SHEET_DIRECT_URL}" target="_blank" class="underline break-all">${SHEET_DIRECT_URL}</a>
             </div>
-            <form onsubmit="saveSystemUrl(event)" class="space-y-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Web App URL (จาก Apps Script Deploy)</label>
-                <input id="sysApiUrl" type="url" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/...../exec"
-                  class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono text-xs" />
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">บันทึก URL</button>
-                <button type="button" onclick="runInitDatabaseFromAdmin()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
-                  สั่งสร้างชีท & หัวข้อทั้ง 7 ตารางอัตโนมัติ
-                </button>
-                <button type="button" onclick="switchToDemoMode()" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold">
-                  สลับเป็น Demo Mode
-                </button>
-              </div>
-            </form>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Web App URL</label>
+              <input id="sysApiUrl" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec"
+                class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-[11px]" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="saveSystemApiUrl()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">บันทึกและซิงค์ใหม่</button>
+              <button onclick="restoreDefaultSystemUrl()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium">คืนค่า URL หลัก</button>
+            </div>
           </div>
 
-          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3 text-xs">
+          <!-- Database Tools -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
             <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <i data-lucide="shield" class="w-4 h-4 text-amber-600"></i> มาตรฐานความปลอดภัยและนโยบายไม่ลบข้อมูล
+              <i data-lucide="wrench" class="w-4 h-4 text-amber-600"></i> เครื่องมือดูแลฐานข้อมูล
             </h3>
-            <ul class="list-disc pl-5 space-y-1.5 text-slate-600">
-              <li>รหัสยืนยันสิทธิ์แอดมินถูกตรวจสอบซ้ำบนฝั่งเซิร์ฟเวอร์ใน <b>code.gs</b> ทุกครั้งที่มีคำสั่ง Void / กู้คืน / จัดการหมวดหมู่</li>
-              <li>ทุกการยกเลิกข้อมูลจะใช้สถานะ <b>ยกเลิก(Void) = TRUE</b> เพื่อคงแถวข้อมูลเดิมไว้ใน Google Sheet สำหรับตรวจสอบย้อนหลังและกระทบยอดบัญชี</li>
-              <li>ไฟล์แนบทั้งหมด (ใบเสร็จ, สัญญา, หนังสือขออนุมัติย้อนหลัง) จะถูกจัดเก็บอัตโนมัติในโฟลเดอร์ Google Drive ชื่อ <b>CTP_Condo_Attachments</b></li>
-            </ul>
+            <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
+              <div class="font-bold text-amber-900">สร้างชีททั้ง 7 ตาราง & หัวข้อภาษาไทยอัตโนมัติ</div>
+              <p class="text-[11px] text-amber-800">สั่งให้ <code class="font-mono">code.gs</code> ตรวจสอบและสร้างชีท (Categories, Assets, Maintenance, Contracts, Finance, DeleteRequests, AuditLogs) หากยังไม่มี</p>
+              <button onclick="triggerInitDatabase()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold">
+                รัน initDatabase ตอนนี้
+              </button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+              <div class="font-bold text-slate-800">ล้างข้อมูลจำลองในเบราว์เซอร์ (เฉพาะ Demo Mode)</div>
+              <p class="text-[11px] text-slate-500">ไม่มีผลกับข้อมูลจริงใน Google Sheet ใช้สำหรับรีเซ็ตชุดข้อมูลทดสอบในเครื่องนี้เท่านั้น</p>
+              <button onclick="openResetDemoModal()" class="px-4 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold">
+                รีเซ็ตข้อมูลจำลอง
+              </button>
+            </div>
           </div>
         </div>
       `;
     }
 
     function openSettingsModal() {
-      openModal('ตั้งค่า Google Apps Script Web App URL', `
-        <form onsubmit="saveModalUrl(event)" class="space-y-4">
-          <p class="text-slate-600">วาง Web App URL ที่ได้จากการ Deploy ไฟล์ <b>code.gs</b> (URL นี้จะถูกแชร์ใช้งานร่วมกับหน้า <b>index.html</b> โดยอัตโนมัติ)</p>
-          <input id="modalApiUrl" type="url" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/...../exec"
-            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl font-mono text-[11px]" />
-          <div class="flex justify-between gap-2">
-            <button type="button" onclick="switchToDemoMode(); closeModal();" class="px-3 py-2 rounded-xl bg-amber-50 text-amber-800 font-medium">ใช้ Demo Mode</button>
-            <div class="flex gap-2">
-              <button type="button" onclick="closeModal()" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700">ปิด</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">บันทึก URL</button>
-            </div>
+      openModal('ตั้งค่า Web App URL (Google Apps Script)', `
+        <div class="space-y-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Web App URL</label>
+            <input id="modalApiUrl" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-[11px]" />
           </div>
-        </form>
+          <div class="flex justify-between gap-2 pt-2">
+            <button type="button" onclick="document.getElementById('modalApiUrl').value='${DEFAULT_API_URL}';" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">คืนค่า URL หลัก</button>
+            <button type="button" onclick="saveModalApiUrl()" class="px-5 py-2 rounded-xl bg-slate-900 text-amber-400 font-semibold">บันทึก URL</button>
+          </div>
+        </div>
       `);
     }
 
-    function saveModalUrl(e) {
-      e.preventDefault();
-      const url = document.getElementById('modalApiUrl').value.trim();
-      state.apiUrl = url;
-      localStorage.setItem(STORAGE_URL_KEY, url);
-      updateConnectionUI();
-      showToast('บันทึก Web App URL เรียบร้อยแล้ว', 'success');
+    function saveModalApiUrl() {
+      const val = document.getElementById('modalApiUrl').value.trim();
+      state.apiUrl = val;
+      if (val) localStorage.setItem(STORAGE_URL_KEY, val);
+      else localStorage.removeItem(STORAGE_URL_KEY);
       closeModal();
+      updateConnectionBanners();
+      showToast('บันทึก Web App URL เรียบร้อยแล้ว', 'success');
     }
 
-    function saveSystemUrl(e) {
-      e.preventDefault();
-      const url = document.getElementById('sysApiUrl').value.trim();
-      state.apiUrl = url;
-      localStorage.setItem(STORAGE_URL_KEY, url);
-      updateConnectionUI();
-      showToast('บันทึก Web App URL แล้ว กำลังซิงค์ข้อมูล...', 'success');
+    function saveSystemApiUrl() {
+      const val = document.getElementById('sysApiUrl').value.trim();
+      state.apiUrl = val;
+      if (val) localStorage.setItem(STORAGE_URL_KEY, val);
+      else localStorage.removeItem(STORAGE_URL_KEY);
+      updateConnectionBanners();
       loadAllData(true);
     }
 
-    function switchToDemoMode() {
-      state.apiUrl = '';
-      localStorage.removeItem(STORAGE_URL_KEY);
-      updateConnectionUI();
-      showToast('สลับเป็น Demo Mode แล้ว', 'info');
-      if (state.authenticated) loadAllData();
+    function restoreDefaultSystemUrl() {
+      document.getElementById('sysApiUrl').value = DEFAULT_API_URL;
+      saveSystemApiUrl();
     }
 
-    async function runInitDatabaseFromAdmin() {
-      const url = document.getElementById('sysApiUrl').value.trim();
-      if (!url || !url.startsWith('http')) {
-        showToast('กรุณากรอก Web App URL ก่อนสั่งสร้างชีทอัตโนมัติ', 'error');
-        return;
-      }
-      state.apiUrl = url;
-      localStorage.setItem(STORAGE_URL_KEY, url);
-      updateConnectionUI();
+    async function triggerInitDatabase() {
       try {
-        showToast('กำลังเชื่อมต่อและสร้างชีททั้ง 7 ตาราง...', 'info');
-        await callAdminApi('initDatabase', {});
-        showToast('สร้างชีทและหัวข้อทั้งหมดใน Google Sheet สำเร็จ!', 'success');
-        loadAllData(true);
+        showToast('กำลังสั่งสร้างชีทและหัวข้อใน Google Sheet...', 'info');
+        const res = await callAdminApi('initDatabase', {});
+        if (res && res.data) state.db = res.data;
+        renderCurrentView();
+        showToast('ตรวจสอบและสร้างชีทอัตโนมัติเรียบร้อยแล้ว!', 'success');
       } catch (err) {
-        showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
+        showToast('ไม่สำเร็จ: ' + err.message, 'error');
       }
+    }
+
+    function openResetDemoModal() {
+      openModal('ยืนยันรีเซ็ตข้อมูลจำลองในเครื่อง', `
+        <div class="space-y-3">
+          <p class="text-slate-700">ต้องการล้างข้อมูลจำลอง (LocalStorage Demo Mode) ในเบราว์เซอร์นี้หรือไม่? การดำเนินการนี้ไม่กระทบข้อมูลจริงใน Google Sheet</p>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium">ยกเลิก</button>
+            <button onclick="confirmResetDemo()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold">ยืนยันรีเซ็ต</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmResetDemo() {
+      localStorage.removeItem(STORAGE_DEMO_KEY);
+      closeModal();
+      loadAllData(true);
     }
 
     /* ============================================================================
-     * HELPERS & UTILITIES
+     * COMMON MODAL, SUBMIT, CSV EXPORT & UTILITIES
      * ============================================================================ */
-    function openModal(title, htmlContent) {
+    function openModal(title, html) {
       document.getElementById('modalTitle').textContent = title;
-      document.getElementById('modalBody').innerHTML = htmlContent;
+      document.getElementById('modalBody').innerHTML = html;
       document.getElementById('modalOverlay').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -1292,52 +1469,91 @@
       document.getElementById('modalOverlay').classList.add('hidden');
     }
 
-    function renderDocChip(name, url) {
-      if (url && url.startsWith('http')) {
-        return `<a href="${esc(url)}" target="_blank" class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] hover:underline">
-          <i data-lucide="paperclip" class="w-3 h-3"></i> ${esc(name)}
-        </a>`;
+    async function runAdminSubmit(formEl, action, payload, successMsg) {
+      const btn = formEl.querySelector('button[type="submit"]');
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = 'กำลังดำเนินการ...'; }
+      try {
+        const res = await callAdminApi(action, payload);
+        if (res && res.data) state.db = res.data;
+        closeModal();
+        updateAdminBadges();
+        renderCurrentView();
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('ดำเนินการไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
       }
-      return `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">
-        <i data-lucide="paperclip" class="w-3 h-3"></i> ${esc(name)}
-      </span>`;
     }
 
     function exportAuditReportCSV() {
+      const periodTx = getAdminFinanceByPeriod();
       const headers = ['รหัส', 'วันที่', 'ประเภท', 'หมวดหมู่', 'รายละเอียด', 'แหล่งเงิน', 'จำนวนเงิน', 'สถานะ'];
-      const rows = (state.db.finance || []).map(tx => [
+      const rows = periodTx.map(tx => [
         tx.txId, tx.date, tx.txType, tx.category, `"${String(tx.description || '').replace(/"/g, '""')}"`,
         tx.fundSource, tx.txType === 'รายรับ' ? tx.amount : -tx.amount, tx.isVoid ? 'VOID' : 'ACTIVE'
       ]);
+      const tag = state.reconcilePeriodType === 'DAILY' ? `DAILY_${state.reconcileDate}`
+        : state.reconcilePeriodType === 'MONTHLY' ? `MONTHLY_${state.reconcileMonth}`
+        : state.reconcilePeriodType === 'YEARLY' ? `YEARLY_${state.reconcileYear}` : `ALL_${getTodayStr()}`;
       const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `CTP_Admin_Finance_Audit_${getTodayStr()}.csv`;
+      link.download = `CTP_Admin_Finance_Audit_${tag}.csv`;
       link.click();
-      showToast('ส่งออกรายงานบัญชี CSV เรียบร้อย', 'success');
+      showToast(`ส่งออกรายงานบัญชี CSV (${formatAdminPeriodLabel()}) เรียบร้อย`, 'success');
     }
 
-    function getTodayStr() { return new Date().toISOString().split('T')[0]; }
-    function getDateTimeStr() {
-      const d = new Date();
-      return `${d.toISOString().split('T')[0]} ${d.toTimeString().slice(0, 5)}`;
+    const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const THAI_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+    function formatThaiDateShort(dateStr) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return dateStr || '-';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return `${d} ${THAI_MONTHS_SHORT[m - 1]} ${y + 543}`;
     }
+
+    function formatThaiMonthYear(ymStr) {
+      if (!/^\d{4}-\d{2}$/.test(String(ymStr || ''))) return ymStr || '-';
+      const [y, m] = ymStr.split('-').map(Number);
+      return `${THAI_MONTHS_FULL[m - 1]} ${y + 543}`;
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getNowStr() {
+      const d = new Date();
+      return `${getTodayStr()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
     function formatMoney(n) {
       return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
+
     function esc(str) {
-      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function showToast(msg, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-slate-900 text-white' };
+      const wrap = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        info: 'bg-slate-900 text-white'
+      };
       const el = document.createElement('div');
       el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-medium animate-fade ${colors[type] || colors.info}`;
       el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 4000);
+      wrap.appendChild(el);
+      setTimeout(() => { el.remove(); }, 4200);
     }
   </script>
 </body>
